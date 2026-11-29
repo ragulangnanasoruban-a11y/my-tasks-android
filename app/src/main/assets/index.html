@@ -227,7 +227,7 @@ function renderStatus() {
   const online = serverUp && navigator.onLine;
   $('#dot').className = 'dot ' + (online ? 'on' : 'off');
   const q = queue.length ? ` · ${queue.length} queued` : '';
-  const down = !NATIVE ? 'Server off' : nativeStatus === 'no_termux' ? 'No Termux' : 'Tap to allow Termux';
+  const down = !NATIVE ? 'Server off' : nativeStatus === 'no_termux' ? 'No Termux' : 'Allow Termux';
   $('#statusText').textContent = (online ? 'Claude' : serverUp ? 'Offline' : down) + q;
 }
 

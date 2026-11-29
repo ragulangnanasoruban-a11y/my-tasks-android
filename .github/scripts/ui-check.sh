@@ -20,7 +20,8 @@ adb shell am start -W -n fr.ragulan.mytasks/.MainActivity
 shot 2-dark-granted 6
 
 # 3. Keyboard open on the command bar: bar should sit above the keyboard
-adb shell input tap 400 $(( $(adb shell wm size | grep -oE '[0-9]+$') - 120 ))
+SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
+adb shell input tap $(( W / 3 )) $(( H * 91 / 100 ))
 adb shell input text "add%sbuy%sbread"
 shot 3-keyboard 4
 

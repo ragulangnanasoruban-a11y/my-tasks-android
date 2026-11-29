@@ -105,10 +105,9 @@ class MainActivity : Activity() {
 
         // Android 15+ draws apps edge-to-edge: pad the content so it stays clear of
         // the status bar, the navigation bar and the keyboard.
-        val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        // The web UI renders dark (this theme is dark), so keep the system bars dark too.
         val root = FrameLayout(this)
-        root.setBackgroundColor(if (dark) Color.parseColor("#111318") else Color.parseColor("#F6F6F4"))
+        root.setBackgroundColor(Color.parseColor("#111318"))
         web.setBackgroundColor(Color.TRANSPARENT)
         root.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         if (Build.VERSION.SDK_INT >= 30) {
@@ -118,7 +117,7 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             window.navigationBarColor = Color.TRANSPARENT
             val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+            window.insetsController?.setSystemBarsAppearance(0, light) // light icons on dark bars
             root.setOnApplyWindowInsetsListener { v, insets ->
                 val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
                 v.setPadding(i.left, i.top, i.right, i.bottom)
