@@ -12,6 +12,11 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.graphics.Color
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.widget.FrameLayout
 import android.speech.RecognizerIntent
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -97,7 +102,30 @@ class MainActivity : Activity() {
             }
         }
         web.addJavascriptInterface(Bridge(), "Android")
-        setContentView(web)
+
+        // Android 15+ draws apps edge-to-edge: pad the content so it stays clear of
+        // the status bar, the navigation bar and the keyboard.
+        val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val root = FrameLayout(this)
+        root.setBackgroundColor(if (dark) Color.parseColor("#111318") else Color.parseColor("#F6F6F4"))
+        web.setBackgroundColor(Color.TRANSPARENT)
+        root.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            @Suppress("DEPRECATION")
+            window.statusBarColor = Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = Color.TRANSPARENT
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+            root.setOnApplyWindowInsetsListener { v, insets ->
+                val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
+                v.setPadding(i.left, i.top, i.right, i.bottom)
+                WindowInsets.CONSUMED
+            }
+        }
+        setContentView(root)
 
         val filter = IntentFilter(RESULT_ACTION)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -109,7 +137,26 @@ class MainActivity : Activity() {
 
         web.loadUrl(APP_URL)
 
-        if (hasTermux() && !hasPermission()) requestPermissions(arrayOf(TERMUX_PERM), REQ_PERM)
+        if (hasTermux() && !hasPermission()) askPermission()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Coming back from the settings page: refresh the status.
+        if (::web.isInitialized) js("window.checkHealth && checkHealth()")
+    }
+
+    /** Shows the permission prompt; if Android won't show it anymore, opens the app's settings page. */
+    private fun askPermission() {
+        val prefs = getSharedPreferences("app", MODE_PRIVATE)
+        val askedBefore = prefs.getBoolean("askedPerm", false)
+        if (!askedBefore || shouldShowRequestPermissionRationale(TERMUX_PERM)) {
+            prefs.edit().putBoolean("askedPerm", true).apply()
+            requestPermissions(arrayOf(TERMUX_PERM), REQ_PERM)
+        } else {
+            js("toast('Permissions → Additional permissions → Run commands in Termux environment → Allow')")
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        }
     }
 
     override fun onDestroy() {
@@ -171,7 +218,7 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun requestPermission() = runOnUiThread { requestPermissions(arrayOf(TERMUX_PERM), REQ_PERM) }
+        fun requestPermission() = runOnUiThread { askPermission() }
 
         @JavascriptInterface
         fun runClaude(id: String, prompt: String, model: String) = runOnUiThread { startClaude(id, prompt, model) }
