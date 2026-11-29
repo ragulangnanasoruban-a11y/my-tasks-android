@@ -182,7 +182,11 @@ class MainActivity : Activity() {
     private fun startClaude(id: String, prompt: String, model: String) {
         val safeModel = model.filter { it.isLetterOrDigit() || it == '-' || it == '.' }.ifEmpty { "haiku" }
         // Run from an empty temp dir so no project files are pulled into Claude's context.
-        val script = "cd \"\${TMPDIR:-\$HOME}\" && exec claude -p --output-format json --model $safeModel"
+        // Commands started by other apps run without termux-exec, so "#!/usr/bin/env node"
+        // scripts can't start. Run Claude Code's JS file with node directly instead.
+        val script = "P=\"\${PREFIX:-/data/data/com.termux/files/usr}\"; " +
+            "cd \"\${TMPDIR:-\$HOME}\" && " +
+            "exec \"\$P/bin/node\" \"\$(readlink -f \"\$P/bin/claude\")\" -p --output-format json --model $safeModel"
 
         val resultIntent = Intent(RESULT_ACTION).setPackage(packageName).putExtra("requestId", id)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
