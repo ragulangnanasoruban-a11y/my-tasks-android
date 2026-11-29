@@ -381,12 +381,12 @@ async function runCommand(text) {
     if (r.ops && r.ops.length) commit(() => applyOps(r.ops), r.reply || 'Done');
     else toast(r.reply || 'Nothing to change');
   } catch (e) {
-    if (e.retryable) queueCommand(text); else toast('Error: ' + e.message);
+    if (e.retryable) queueCommand(text, e.message); else toast('Error: ' + e.message);
   } finally { $('#cmd').classList.remove('busy'); renderStatus(); }
 }
-function queueCommand(text) {
+function queueCommand(text, reason) {
   queue.push({ text, at: Date.now() }); saveQueue();
-  toast('Claude unreachable, so the command is queued. It will run once you are back online.');
+  toast('Queued: ' + (reason || 'you are offline') + '. It will run again automatically.');
 }
 let flushing = false;
 async function flushQueue() {
