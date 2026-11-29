@@ -1,530 +1,923 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b4f8a">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon.svg">
 <title>My Tasks</title>
 <style>
-/* Same look as the "My Tasks" artifact: Literata, prussian band, carmine for late. */
+/* Same page as the "My Tasks" artifact on claude.ai, running on the phone:
+   tasks live in localStorage, Claude runs through Termux, the mic is Android's. */
 @font-face{font-family:Literata;font-style:normal;font-weight:200 900;font-display:swap;src:url(fonts/literata-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:Literata;font-style:normal;font-weight:200 900;font-display:swap;src:url(fonts/literata-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-:root{--bg:#fff;--ink:#10131a;--mute:#5b6270;--line:#e4e7ec;--soft:#f2f5f9;--band:#0b4f8a;--pr:#0b4f8a;--red:#c1121f;--ok:#2e8b3e;--warn:#e8730c}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1217;--ink:#e8ebf0;--mute:#9aa3b2;--line:#242a34;--soft:#171c25;--band:#102f52;--pr:#8fb8e6;--red:#ff7a82;--ok:#7fd48c;--warn:#ffb067}}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e8ebf0);--mute:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e4e7ec,#242a34);--soft:light-dark(#f2f5f9,#171c25);--band:light-dark(#0b4f8a,#102f52);--pr:light-dark(#0b4f8a,#8fb8e6);--red:light-dark(#c1121f,#ff7a82);--redsoft:light-dark(#fbe9ea,#3a1a1d)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
-button{background:none;border:0;cursor:pointer;padding:0}
+button{cursor:pointer}
 :focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.band{background:var(--band);color:#fff;padding:18px max(16px,4vw) 18px}
 .wrap{max-width:720px;margin:0 auto}
-.band{background:var(--band);color:#fff;padding:18px max(16px,4vw) 16px}
-.top{display:flex;align-items:center;gap:4px}
+.top{display:flex;align-items:center;gap:2px}
 h1{font-size:34px;line-height:1.05;letter-spacing:-.02em;font-weight:600;margin:0;flex:1}
-.icon-btn{min-width:40px;height:40px;border-radius:9px;color:#d4e3f3;font-size:15px;padding:0 8px}
-.sub{margin:4px 0 14px;color:#d4e3f3;font-size:15px;display:flex;align-items:center;gap:8px}
-.dot{width:8px;height:8px;border-radius:50%;background:#9aa3b2;flex:none}
-.dot.on{background:#7fd48c}.dot.off{background:#ffb067}
-.cap{transition:opacity .2s}
-.cap form{display:flex;gap:8px;align-items:flex-end;background:#fff;border-radius:12px;padding:6px;box-shadow:0 1px 0 rgba(0,0,0,.15)}
-.cap textarea{flex:1;border:0;background:transparent;color:#10131a;font-size:16px;line-height:1.35;padding:11px 8px;outline:none;resize:none;max-height:40vh;overflow-y:auto}
-.cap textarea::placeholder{color:#6b7280}
-.round{flex:none;width:44px;height:44px;border-radius:9px;display:grid;place-items:center;background:#e8eff7;color:#0b4f8a}
-.round svg{width:20px;height:20px}
-.round.primary{background:#0b4f8a;color:#fff}
-.round.rec{background:#c1121f;color:#fff;animation:pulse 1.2s ease-in-out infinite}
+.hb{min-width:38px;height:40px;border:0;border-radius:9px;background:none;color:#d4e3f3;font-size:15px;padding:0 7px}
+.st{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:#d4e3f3;font-size:13px;padding:0 6px;height:40px}
+.st i{width:8px;height:8px;border-radius:50%;background:#9aa3b2}
+.st i.on{background:#7fd48c}.st i.off{background:#ffb067}
+.sub{margin:4px 0 16px;color:#d4e3f3;font-size:15px}
+form.cap{display:flex;gap:8px;align-items:flex-end;background:#fff;border-radius:12px;padding:6px;box-shadow:0 1px 0 rgba(0,0,0,.15)}
+form.cap textarea{flex:1;border:0;background:transparent;color:#10131a;font-size:16px;line-height:1.35;padding:11px 8px;outline:none;resize:none;max-height:40vh;overflow-y:auto}
+form.cap textarea::placeholder{color:#6b7280}
+form.cap.listening{box-shadow:0 0 0 2px #ff7a82}
+.ib{flex:none;width:44px;height:44px;border-radius:9px;border:0;display:grid;place-items:center;background:#e8eff7;color:#0b4f8a}
+.ib svg{width:20px;height:20px}
+.ib.go{background:#0b4f8a;color:#fff}
+.ib.on{background:#c1121f;color:#fff;animation:pulse 1.2s ease-in-out infinite}
+.ib[disabled]{opacity:.5}
+.ib[hidden]{display:none}
+.ib.cancel{background:#f3e3e4;color:#c1121f}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(193,18,31,.25)}}
-@media(prefers-reduced-motion:reduce){.round.rec{animation:none}}
-.cap.listening form{box-shadow:0 0 0 2px #ff7a82}
-.cap.busy form{opacity:.55;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.ib.on{animation:none}}
 .hint{font-size:13px;color:#c5d8ee;margin:8px 2px 0;min-height:1.2em}
-main{padding:4px max(16px,4vw) 40px}
-.sech{display:flex;align-items:center;justify-content:space-between;width:100%;padding:18px 0 6px;border-bottom:2px solid var(--ink);text-align:left}
-.sech span{font-weight:600;font-size:20px;letter-spacing:-.01em;overflow-wrap:anywhere}
-.sech small{color:var(--mute);font-size:14px;flex:none;margin-left:12px}
-.sec-actions{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:14px max(16px,4vw) 6px;max-width:752px;margin:0 auto;scrollbar-width:none}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--bg);font-size:15px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip b{font-weight:600;margin-left:6px}
+main{padding:4px max(16px,4vw) 120px}
+.note{color:var(--mute);padding:24px 0;text-align:center}
+.sech{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;padding:18px 0 6px;border-bottom:2px solid var(--ink);text-align:left}
+.sech span{font-weight:600;font-size:20px;letter-spacing:-.01em}
+.sech small{color:var(--mute);font-size:14px}
+ul{list-style:none;margin:0;padding:0}
 .task{display:grid;grid-template-columns:44px minmax(0,1fr);border-bottom:1px solid var(--line)}
-.chk{width:44px;height:48px;display:grid;place-items:center}
+.chk{width:44px;height:48px;border:0;background:none;display:grid;place-items:center;padding:0}
 .chk span{width:22px;height:22px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center}
+.task.hi .chk span{border-color:var(--red)}
 .task.done .chk span{background:var(--pr);border-color:var(--pr)}
 .task.done .chk span::after{content:"";width:6px;height:11px;border:solid var(--bg);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
-.body{padding:11px 4px 11px 2px}
-.title{display:block;font-size:17px;line-height:1.35;overflow-wrap:anywhere;cursor:text}
-.task.done .title{color:var(--mute);text-decoration:line-through}
-.meta{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:13px;color:var(--mute);margin-top:2px;overflow-wrap:anywhere}
+.main{border:0;background:none;text-align:left;padding:11px 4px 11px 2px;display:block;width:100%}
+.tt{display:block;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.task.done .tt{color:var(--mute);text-decoration:line-through}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:13px;color:var(--mute);margin-top:2px}
+.meta:empty{display:none}
+.due{white-space:nowrap}
 .due.now{color:var(--pr);font-weight:500}
-.overdue{color:var(--red);font-weight:500}
-.editor{grid-column:1/-1;background:var(--soft);border-radius:10px;padding:12px;margin:0 0 12px;display:grid;gap:10px}
-.editor input,.editor textarea,.editor select{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
-.editor textarea{resize:vertical}
-.row{display:flex;gap:8px;align-items:center}
-.btn{min-height:44px;padding:0 14px;border-radius:8px;background:var(--pr);color:var(--bg);font-size:15px}
-.btn.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
-.btn.danger{background:var(--bg);color:var(--red);border:1px solid color-mix(in srgb,var(--red) 40%,var(--line))}
-.add{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;border-bottom:1px dashed var(--line)}
-.add:focus-within{border-bottom:1px solid var(--pr)}
+.due.late,.hi-t{color:var(--red);font-weight:500}
+.sec{color:var(--pr)}
+.edit{grid-column:1/-1;background:var(--soft);border-radius:10px;padding:12px;margin:0 0 12px;display:grid;gap:10px}
+.edit label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.edit input,.edit select,.edit textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.edit textarea{resize:vertical}
+.erow{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.subh{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 0;padding:6px 0 4px 12px;border-left:3px solid var(--pr);font-size:16px;font-weight:600}
+.subh small{color:var(--mute);font-size:13px;font-weight:400}
+.subh+ul{margin-left:12px}
+.chips.sub{padding-top:0}
+.chips.sub .chip{height:32px;font-size:14px}
+.chips[hidden]{display:none}
+.mrow.sub{padding-left:24px}
+[data-drag],[data-drag] *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+[data-drag] .main,.sech,.subh{-webkit-tap-highlight-color:transparent}
+.holding{background:var(--soft)}
+.dragging{opacity:.35}
+body.drag-on{-webkit-user-select:none;user-select:none;cursor:grabbing}
+#ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-weight:600;max-width:min(70vw,420px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#dropline{position:fixed;height:3px;margin-top:-1px;background:var(--pr);border-radius:2px;z-index:59;pointer-events:none}
+#ghost[hidden],#dropline[hidden]{display:none}
+.c-red{--c:light-dark(#d92d20,#ff8a80)}
+.c-orange{--c:light-dark(#e8730c,#ffb067)}
+.c-yellow{--c:light-dark(#c99a00,#ffd84d)}
+.c-green{--c:light-dark(#2e8b3e,#7fd48c)}
+.c-teal{--c:light-dark(#0e8a8a,#5fd3cf)}
+.c-blue{--c:light-dark(#1e63c6,#82b4ff)}
+.c-purple{--c:light-dark(#7b3fc4,#c39bff)}
+.c-pink{--c:light-dark(#d0367f,#ff8fc3)}
+.cd{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:1px;flex:none}
+.task.tc{box-shadow:inset 4px 0 0 var(--c)}
+.sech.tc{border-bottom-color:var(--c)}
+.subh.tc{border-left-color:var(--c)}
+.step.tc{box-shadow:inset 3px 0 0 var(--c)}
+.sw{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0}
+.dot{width:36px;height:36px;border-radius:50%;border:0;background:var(--c);padding:0}
+.dot.none{background:transparent;border:2px dashed var(--mute)}
+.dot.on{outline:3px solid var(--ink);outline-offset:2px}
+.cbtn{width:36px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center;flex:none}
+.cbtn::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--c,transparent);border:2px solid var(--c,var(--mute))}
+.cbtn:not([class*="c-"])::before{background:transparent;border-color:var(--mute)}
+.task.hi .step .chk span{border-color:var(--mute)}
+.swrow{padding:0 0 6px 30px;border-bottom:1px solid var(--line)}
+.mrow+.sw,.mrow.sub+.sw{padding-left:24px}
+.crow{display:grid;gap:2px}
+.qa{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;border-bottom:1px dashed var(--line)}
+.qa.in{margin-left:12px}
 .plus{display:grid;place-items:center;color:var(--pr);font-size:22px;line-height:1}
-.add input{border:0;background:transparent;color:var(--ink);font-size:16px;min-height:44px;padding:8px 2px;outline:none;width:100%}
-.add input::placeholder{color:var(--mute)}
-.new-section{width:100%;min-height:44px;text-align:left;color:var(--mute);padding:14px 0;margin-top:28px;border-top:1px solid var(--line);font-size:15px}
-.empty{color:var(--mute);text-align:center;padding:24px 0}
-.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
-.toast.show{display:flex}
-.toast .msg{overflow-wrap:anywhere}
-.toast button{min-height:40px;border-radius:8px;padding:0 12px;background:color-mix(in srgb,var(--bg) 18%,transparent);color:var(--bg);font-weight:600}
-</style>
-</head>
-<body>
+.qa input{border:0;background:transparent;color:var(--ink);font-size:16px;min-height:44px;padding:8px 2px;outline:none}
+.qa input::placeholder{color:var(--mute)}
+.qa:focus-within{border-bottom:1px solid var(--pr)}
+.steps{display:grid;gap:2px}
+.sl{font-size:13px;color:var(--mute)}
+.step{display:grid;grid-template-columns:30px 40px minmax(0,1fr) 36px 44px;align-items:center;border-bottom:1px solid var(--line)}
+.edit .step input{border-color:transparent;background:transparent;padding-left:2px}
+.step .chk{height:44px;width:40px}
+.grip{display:grid;place-items:center;height:44px;color:var(--mute);touch-action:none;cursor:grab}
+.step .chk span{width:18px;height:18px;border-radius:5px}
+.step.sd .chk span{background:var(--pr);border-color:var(--pr)}
+.step.sd .chk span::after{content:"";width:5px;height:9px;border:solid var(--bg);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.step.sd input{text-decoration:line-through;color:var(--mute)}
+.x{width:44px;padding:0;border-color:transparent;background:transparent;color:var(--mute);font-size:20px}
+.prog{white-space:nowrap}
+.eact{display:flex;justify-content:space-between;gap:8px}
+.ghost{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.ghost.red{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,var(--line))}
+.donebar{width:100%;min-height:44px;border:0;background:none;text-align:left;color:var(--mute);padding:14px 0 6px;font-size:15px}
+.clear{margin:8px 0 0}
+details.manage{margin-top:28px;border-top:1px solid var(--line);padding-top:8px}
+details.manage summary{min-height:44px;display:flex;align-items:center;color:var(--mute);cursor:pointer}
+.mrow{display:flex;gap:8px;margin:6px 0}
+.mrow input{flex:1;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.toast[hidden]{display:none}
+.toast span{overflow-wrap:anywhere}
+.toast button{min-height:40px;border:0;border-radius:8px;padding:0 12px;background:color-mix(in srgb,var(--bg) 18%,transparent);color:var(--bg);font-weight:600}
+.toast button[hidden]{display:none}
+</style></head><body>
 <header class="band"><div class="wrap">
-  <div class="top">
-    <h1>My Tasks</h1>
-    <button class="icon-btn" id="langBtn" title="Voice language">FR</button>
-    <button class="icon-btn" id="exportBtn" title="Export JSON">⇩</button>
-    <button class="icon-btn" id="importBtn" title="Import JSON">⇧</button>
-    <input type="file" id="importFile" accept="application/json" hidden>
-  </div>
-  <p class="sub" id="status"><span class="dot" id="dot"></span><span id="statusText">…</span></p>
-  <div class="cap" id="cmd">
-  <form id="cmdForm" autocomplete="off">
-    <textarea id="cmdInput" rows="1" placeholder="Tell Claude… e.g. “add buy milk to Personal for tomorrow”" enterkeyhint="send"></textarea>
-    <button type="button" class="round" id="micBtn" title="Speak">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-    </button>
-    <button type="submit" class="round primary" title="Send to Claude">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9zM18.5 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>
-    </button>
-  </form>
-  </div>
-  <p class="hint" id="hint">Tap the mic and talk, pauses are fine. Tap it again to stop, fix the text, then send.</p>
+<div class="top">
+<h1>My Tasks</h1>
+<button class="st" id="status" title="Claude status"><i id="dot"></i><span id="statusText">…</span></button>
+<button class="hb" id="langBtn" title="Voice language">FR</button>
+<button class="hb" id="exportBtn" title="Export a backup" aria-label="Export a backup">⇩</button>
+<button class="hb" id="importBtn" title="Import a backup" aria-label="Import a backup">⇧</button>
+<input type="file" id="importFile" accept="application/json" hidden>
+</div>
+<p class="sub" id="sub">Loading…</p>
+<form class="cap" id="cap" autocomplete="off">
+<textarea id="inp" rows="1" enterkeyhint="send" placeholder="Add or change tasks, e.g. OCR report for BPCE by Friday" aria-label="Tell Claude"></textarea>
+<button type="button" class="ib" id="mic" hidden aria-label="Speak" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button type="button" class="ib cancel" id="cancel" hidden aria-label="Cancel recording"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<button type="submit" class="ib go" id="go" aria-label="Send to Claude" title="Send to Claude"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9zM18.5 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg></button>
+</form>
+<p class="hint" id="hint"></p>
 </div></header>
-
-<main><div class="wrap" id="list"></div></main>
-
-<div class="toast" id="toast"><span class="msg" id="toastMsg"></span><button id="toastAction" hidden>Undo</button></div>
-
-
-
+<nav class="chips" id="chips" aria-label="Views"></nav>
+<nav class="chips sub" id="subchips" aria-label="Subsections" hidden></nav>
+<main><div class="wrap" id="list"><p class="note">Loading your tasks…</p></div></main>
+<div id="ghost" hidden></div><div id="dropline" hidden></div>
+<div class="toast" id="toast" hidden role="status"><span id="tmsg"></span><button id="tundo" hidden>Undo</button></div>
 <script>
-const KEY = 'mytasks.state.v1', QKEY = 'mytasks.queue.v1', LKEY = 'mytasks.lang';
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-// ---------- state ----------
-let state = load();
-let queue = loadQueue();
-let editing = null;    // task id being edited
-let secMenu = null;    // section id whose actions are open
-let undoSnapshot = null;
-let serverUp = false;
-
-function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.sections)) return s; } catch {}
-  return { seq: 1, sections: [{ id: 's1', name: 'Inbox' }], tasks: [] };
-}
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
-function loadQueue() { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch { return []; } }
-function saveQueue() { try { localStorage.setItem(QKEY, JSON.stringify(queue)); } catch {} renderStatus(); }
-const nid = (p) => p + (++state.seq);
-
-function todayISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-function todayLabel() { return `${todayISO()} (${new Date().toLocaleDateString('en-US', { weekday: 'long' })})`; }
-function fmtDate(iso) {
-  const d = new Date(iso + 'T00:00:00'); if (isNaN(d)) return iso;
-  const diff = Math.round((d - new Date(todayISO() + 'T00:00:00')) / 86400000);
-  if (diff === 0) return 'Today'; if (diff === 1) return 'Tomorrow'; if (diff === -1) return 'Yesterday';
-  return diff > 1 && diff < 7 ? d.toLocaleDateString('en-GB', { weekday: 'long' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-}
-
-// What Claude sees: compact, ids included, nulls dropped.
-function compactState() {
-  return {
-    sections: state.sections.map((s) => ({ id: s.id, name: s.name })),
-    tasks: state.tasks.map((t) => {
-      const o = { id: t.id, section: t.sectionId, title: t.title, done: t.done };
-      if (t.due) o.due = t.due; if (t.notes) o.notes = t.notes; return o;
-    }),
-  };
-}
-
-// ---------- applying edits ----------
-function findSection(ref) {
-  if (ref == null || ref === '') return state.sections[0];
-  const r = String(ref);
-  return state.sections.find((s) => s.id === r) || state.sections.find((s) => s.name.toLowerCase() === r.toLowerCase());
-}
-function sectionFor(ref) {
-  let s = findSection(ref);
-  if (!s) { s = { id: nid('s'), name: String(ref || 'Inbox') }; state.sections.push(s); }
-  return s;
-}
-function applyOps(ops) {
-  for (const o of ops || []) {
-    switch (o.op) {
-      case 'add_section':
-        if (o.name && !findSection(o.name)) state.sections.push({ id: nid('s'), name: String(o.name) });
-        break;
-      case 'rename_section': { const s = findSection(o.section); if (s && o.name) s.name = String(o.name); break; }
-      case 'delete_section': {
-        const s = findSection(o.section);
-        if (s) { state.sections = state.sections.filter((x) => x !== s); state.tasks = state.tasks.filter((t) => t.sectionId !== s.id); }
-        break;
-      }
-      case 'add_task':
-        if (o.title) state.tasks.push({ id: nid('t'), sectionId: sectionFor(o.section).id, title: String(o.title), done: false, due: o.due || null, notes: o.notes || null });
-        break;
-      case 'update_task': {
-        const t = state.tasks.find((x) => x.id === o.id); if (!t) break;
-        if ('title' in o && o.title) t.title = String(o.title);
-        if ('due' in o) t.due = o.due || null;
-        if ('notes' in o) t.notes = o.notes || null;
-        if ('done' in o) t.done = !!o.done;
-        if (o.section) t.sectionId = sectionFor(o.section).id;
-        break;
-      }
-      case 'delete_task': state.tasks = state.tasks.filter((x) => x.id !== o.id); break;
-    }
-  }
-}
-// Every change goes through here so it can be undone.
-function commit(fn, message) {
-  const snap = JSON.stringify(state);
-  fn(); save(); render();
-  if (message) { undoSnapshot = snap; toast(message, true); }
-}
-
-// ---------- rendering ----------
-function sortTasks(a, b) {
-  if (a.done !== b.done) return a.done ? 1 : -1;
-  if ((a.due || '9') !== (b.due || '9')) return (a.due || '9') < (b.due || '9') ? -1 : 1;
-  return 0;
-}
-function taskHtml(t) {
-  const ed = editing === t.id;
-  const late = !t.done && t.due && t.due < todayISO();
-  const due = t.due ? `<span class="due ${late ? 'overdue' : t.due === todayISO() ? 'now' : ''}">${late ? 'Overdue · ' : ''}${esc(fmtDate(t.due))}</span>` : '';
-  const notes = t.notes && !ed ? `<span>${esc(t.notes)}</span>` : '';
-  return `<div class="task${t.done ? ' done' : ''}">
-    <button class="chk" data-act="toggle" data-id="${t.id}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}"><span></span></button>
-    <div class="body" data-act="edit" data-id="${t.id}">
-      <span class="title">${esc(t.title)}</span>
-      ${due || notes ? `<div class="meta">${due}${notes}</div>` : ''}
-    </div>
-    ${ed ? editorHtml(t) : ''}</div>`;
-}
-function editorHtml(t) {
-  return `<div class="editor">
-    <input id="eTitle" value="${esc(t.title)}">
-    <div class="row">
-      <input id="eDue" type="date" value="${esc(t.due || '')}">
-      <select id="eSec">${state.sections.map((s) => `<option value="${s.id}" ${s.id === t.sectionId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-    </div>
-    <textarea id="eNotes" rows="2" placeholder="Notes">${esc(t.notes || '')}</textarea>
-    <div class="row">
-      <button class="btn" data-act="save" data-id="${t.id}">Save</button>
-      <button class="btn ghost" data-act="cancel">Cancel</button>
-      <span style="flex:1"></span>
-      <button class="btn danger" data-act="delete" data-id="${t.id}">Delete</button>
-    </div></div>`;
-}
-function render() {
-  const sections = state.sections.map((s) => {
-    const ts = state.tasks.filter((t) => t.sectionId === s.id).sort(sortTasks);
-    const open = ts.filter((t) => !t.done).length;
-    const actions = secMenu === s.id ? `<div class="sec-actions">
-        <button class="btn ghost" data-act="sec-rename" data-id="${s.id}">Rename</button>
-        <button class="btn ghost" data-act="sec-clear" data-id="${s.id}">Clear done</button>
-        <button class="btn danger" data-act="sec-delete" data-id="${s.id}">Delete</button></div>` : '';
-    return `<section>
-      <button class="sech" data-act="sec-menu" data-id="${s.id}"><span>${esc(s.name)}</span><small>${open} open ${secMenu === s.id ? '▴' : '⋯'}</small></button>
-      ${actions}
-      ${ts.map(taskHtml).join('')}
-      <label class="add"><span class="plus" aria-hidden="true">+</span><input data-add="${s.id}" placeholder="Add a task to ${esc(s.name)}" enterkeyhint="done"></label>
-    </section>`;
-  }).join('');
-  $('#list').innerHTML = (sections || '<p class="empty">No sections yet.</p>') +
-    '<button class="new-section" data-act="new-section">+ New section</button>';
-  if (editing) { const el = $('#eTitle'); if (el) el.focus(); }
-}
-function renderStatus() {
-  const online = serverUp && navigator.onLine;
-  $('#dot').className = 'dot ' + (online ? 'on' : 'off');
-  const q = queue.length ? ` · ${queue.length} queued` : '';
-  const down = !NATIVE ? 'Server off' : nativeStatus === 'no_termux' ? 'No Termux' : 'Allow Termux';
-  $('#statusText').textContent = (online ? 'Claude' : serverUp ? 'Offline' : down) + q;
-}
-
-let toastTimer;
-function toast(msg, withUndo = false) {
-  $('#toastMsg').textContent = msg;
-  $('#toastAction').hidden = !withUndo;
-  $('#toast').classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('#toast').classList.remove('show'), withUndo ? 7000 : 4500);
-}
-$('#toastAction').onclick = () => {
-  if (!undoSnapshot) return;
-  state = JSON.parse(undoSnapshot); undoSnapshot = null; save(); render();
-  $('#toast').classList.remove('show');
-};
-
-// ---------- manual editing ----------
-document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-act]'); if (!el) return;
-  const id = el.dataset.id;
-  const task = () => state.tasks.find((t) => t.id === id);
-  const sec = () => state.sections.find((s) => s.id === id);
-  switch (el.dataset.act) {
-    case 'toggle': { const t = task(); if (t) commit(() => { t.done = !t.done; }); break; }
-    case 'edit': editing = editing === id ? null : id; render(); break;
-    case 'cancel': editing = null; render(); break;
-    case 'save': {
-      const t = task(); if (!t) break;
-      const title = $('#eTitle').value.trim();
-      commit(() => {
-        if (title) t.title = title;
-        t.due = $('#eDue').value || null;
-        t.notes = $('#eNotes').value.trim() || null;
-        t.sectionId = $('#eSec').value;
-        editing = null;
-      });
-      break;
-    }
-    case 'delete': { const t = task(); editing = null; commit(() => { state.tasks = state.tasks.filter((x) => x.id !== id); }, `Deleted “${t ? t.title : ''}”`); break; }
-    case 'sec-menu': secMenu = secMenu === id ? null : id; render(); break;
-    case 'sec-rename': {
-      const s = sec(); const name = s && prompt('Section name', s.name);
-      if (name && name.trim()) commit(() => { s.name = name.trim(); secMenu = null; });
-      break;
-    }
-    case 'sec-clear': commit(() => { state.tasks = state.tasks.filter((t) => !(t.sectionId === id && t.done)); secMenu = null; }, 'Cleared done tasks'); break;
-    case 'sec-delete': { const s = sec(); secMenu = null; commit(() => { state.sections = state.sections.filter((x) => x.id !== id); state.tasks = state.tasks.filter((t) => t.sectionId !== id); }, `Deleted section “${s ? s.name : ''}”`); break; }
-    case 'new-section': {
-      const name = prompt('New section name');
-      if (name && name.trim()) commit(() => { state.sections.push({ id: nid('s'), name: name.trim() }); });
-      break;
-    }
-  }
-});
-document.addEventListener('keydown', (e) => {
-  const el = e.target;
-  if (e.key === 'Enter' && el.dataset && el.dataset.add) {
-    const title = el.value.trim(); if (!title) return;
-    const sid = el.dataset.add;
-    commit(() => { state.tasks.push({ id: nid('t'), sectionId: sid, title, done: false, due: null, notes: null }); });
-    const again = document.querySelector(`[data-add="${sid}"]`); if (again) again.focus();
-  }
-});
-
-// ---------- Claude commands ----------
-// Inside the Android app, window.Android asks Termux to run `claude -p` directly.
-// In a browser, commands go to server.js instead.
+// ======================================================================
+// Local stand-ins for what the artifact gets from claude.ai.
+// ======================================================================
 const NATIVE = !!window.Android;
+
+// --- a tiny database in localStorage with the same calls the artifact uses ---
+const LocalDB = (() => {
+  const KEY = 'mytasks.v2', OLD = 'mytasks.state.v1';
+  let store = read();
+  const taskSubs = new Set(), metaSubs = new Set();
+  function read() {
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.tasks && s.meta) return s; } catch (e) {}
+    // First run after the update: bring over the old list.
+    let old = null; try { old = JSON.parse(localStorage.getItem(OLD)); } catch (e) {}
+    return migrate(old);
+  }
+  function migrate(old) {
+    const s = { tasks: {}, meta: { list: ['BPCE', '42', '42AI', 'Personal'], subs: {}, colors: {}, subColors: {} } };
+    if (old && Array.isArray(old.sections) && Array.isArray(old.tasks)) {
+      const names = {}; old.sections.forEach((x) => { names[x.id] = String(x.name); });
+      if (old.sections.length) s.meta.list = old.sections.map((x) => String(x.name));
+      const now = Date.now();
+      old.tasks.forEach((t, i) => {
+        s.tasks['m' + i + '_' + now.toString(36)] = {
+          title: String(t.title || ''), section: names[t.sectionId] || s.meta.list[0], sub: null,
+          due: t.due || null, priority: 'medium', notes: t.notes || '', steps: [],
+          done: !!t.done, doneAt: t.done ? now : null, created: now + i, rank: now + i * 1000,
+        };
+      });
+    }
+    return s;
+  }
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify(store)); }
+    catch (e) { throw Object.assign(new Error('full'), { code: 'quota_exceeded' }); }
+  }
+  const snapTasks = () => ({ metadata: { fromCache: false }, docs: Object.keys(store.tasks).map((id) => ({ id, data: () => JSON.parse(JSON.stringify(store.tasks[id])) })) });
+  const snapMeta = () => ({ exists: true, data: () => JSON.parse(JSON.stringify(store.meta)) });
+  let queued = false;
+  function notify() {
+    if (queued) return; queued = true;
+    setTimeout(() => { queued = false; taskSubs.forEach((f) => f(snapTasks())); metaSubs.forEach((f) => f(snapMeta())); }, 0);
+  }
+  const commit = (fn) => { fn(); persist(); notify(); return Promise.resolve(); };
+  const newId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const docRef = (id) => ({
+    set: (body) => commit(() => { store.tasks[id] = JSON.parse(JSON.stringify(body)); }),
+    update: (patch) => commit(() => { if (store.tasks[id]) Object.assign(store.tasks[id], JSON.parse(JSON.stringify(patch))); }),
+    delete: () => commit(() => { delete store.tasks[id]; }),
+  });
+  return {
+    collection: () => ({
+      doc: (id) => docRef(id || newId()),
+      onSnapshot: (cb) => { taskSubs.add(cb); setTimeout(() => cb(snapTasks()), 0); return () => taskSubs.delete(cb); },
+    }),
+    doc: () => ({
+      set: (body) => commit(() => { store.meta = JSON.parse(JSON.stringify(body)); }),
+      onSnapshot: (cb) => { metaSubs.add(cb); setTimeout(() => cb(snapMeta()), 0); return () => metaSubs.delete(cb); },
+    }),
+    // whole-store access for Claude commands, undo, export and import
+    dump: () => JSON.stringify(store),
+    load: (json) => commit(() => { const s = typeof json === 'string' ? JSON.parse(json) : json; store = s && s.tasks && s.meta ? s : migrate(s); }),
+    mutate: (fn) => commit(() => fn(store)),
+    newId,
+  };
+})();
+
+// --- Claude through Termux (`claude -p`) ---
 const MODEL = 'haiku';
-let nativeStatus = 'ok';
 const fail = (msg, retryable) => Object.assign(new Error(msg), { retryable });
-
-function buildPrompt(text, st, today) {
-  return `You are the command parser of a personal task manager. Turn the user's instruction into edit operations on their task list.
-
-Today is ${today}.
-
-Current state (JSON):
-${JSON.stringify(st)}
-
-Instruction:
-"""${text}"""
-
-Reply with ONLY one JSON object, no prose and no code fences:
-{"reply": "<short confirmation or answer, in the language of the instruction>", "ops": [ ... ]}
-
-Allowed ops:
-{"op":"add_section","name":"..."}
-{"op":"rename_section","section":"<section id>","name":"..."}
-{"op":"delete_section","section":"<section id>"}            (also deletes its tasks)
-{"op":"add_task","section":"<section id or name>","title":"...","due":"YYYY-MM-DD" or null,"notes":"..." or null}
-{"op":"update_task","id":"<task id>", plus any of "title","due","notes","done" (true/false),"section" (id or name)}
-{"op":"delete_task","id":"<task id>"}
-
-Rules:
-- Refer to existing sections and tasks by their id.
-- A section name that does not exist yet in add_task/update_task creates that section.
-- Resolve relative dates ("tomorrow", "next Friday") against today.
-- Keep task titles short; put extra detail in notes.
-- If the instruction is a question about the tasks, answer it in "reply" with "ops": [].
-- If the instruction is ambiguous, change nothing ("ops": []) and ask a short question in "reply".`;
-}
-function extractJson(text) {
-  const a = text.indexOf('{'), b = text.lastIndexOf('}');
-  if (a === -1 || b <= a) throw fail('Claude did not return JSON', false);
-  let obj; try { obj = JSON.parse(text.slice(a, b + 1)); } catch { throw fail('Claude returned invalid JSON', false); }
-  return { reply: typeof obj.reply === 'string' ? obj.reply : '', ops: Array.isArray(obj.ops) ? obj.ops : [] };
-}
+const pendingNative = {};
+window.__claudeResult = (id, r) => { const done = pendingNative[id]; if (done) { delete pendingNative[id]; done(r); } };
 function parseTermuxResult(r) {
   if (r.error) throw fail(r.error, false);
   if (r.err !== undefined && r.err !== -1) throw fail(r.errmsg || 'Termux refused the command', false);
   if (r.exitCode === 127) throw fail('claude not found in Termux. Install Claude Code there first.', false);
   let env; try { env = JSON.parse(r.stdout); }
-  catch { throw fail((r.stderr || r.stdout || 'claude failed').trim().slice(0, 200), true); }
+  catch (e) { throw fail((r.stderr || r.stdout || 'claude failed').trim().slice(0, 200), true); }
   if (env.is_error || r.exitCode !== 0) throw fail(String(env.result || r.stderr || 'claude failed').slice(0, 200), true);
-  return extractJson(String(env.result || ''));
+  const text = String(env.result || ''), a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a === -1 || b <= a) throw fail('Claude did not return JSON', false);
+  try { return JSON.parse(text.slice(a, b + 1)); } catch (e) { throw fail('Claude returned invalid JSON', false); }
 }
-const pendingNative = {};
-window.__claudeResult = (id, r) => { const done = pendingNative[id]; if (done) { delete pendingNative[id]; done(r); } };
-function callClaudeNative(text) {
+function askClaude(promptText) {
   return new Promise((resolve, reject) => {
     const id = 'r' + Date.now() + Math.random().toString(36).slice(2, 6);
     const timer = setTimeout(() => { delete pendingNative[id]; reject(fail('Claude timed out', true)); }, 150000);
     pendingNative[id] = (r) => { clearTimeout(timer); try { resolve(parseTermuxResult(r)); } catch (e) { reject(e); } };
-    window.Android.runClaude(id, buildPrompt(text, compactState(), todayLabel()), MODEL);
+    window.Android.runClaude(id, promptText, MODEL);
   });
 }
 
-async function callClaude(text) {
-  if (NATIVE) return callClaudeNative(text);
-  const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 120000);
-  let res;
-  try {
-    res = await fetch('/api/command', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, state: compactState(), today: todayLabel() }), signal: ctrl.signal,
-    });
-  } catch { throw Object.assign(new Error('Server unreachable'), { retryable: true }); }
-  finally { clearTimeout(timer); }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { retryable: !!data.retryable });
-  return data;
-}
-async function runCommand(text) {
-  if (!navigator.onLine) { queueCommand(text); return; }
-  $('#cmd').classList.add('busy');
-  try {
-    const r = await callClaude(text);
-    serverUp = true;
-    if (r.ops && r.ops.length) commit(() => applyOps(r.ops), r.reply || 'Done');
-    else toast(r.reply || 'Nothing to change');
-  } catch (e) {
-    if (e.retryable) queueCommand(text, e.message); else toast('Error: ' + e.message);
-  } finally { $('#cmd').classList.remove('busy'); renderStatus(); }
-}
-function queueCommand(text, reason) {
-  queue.push({ text, at: Date.now() }); saveQueue();
-  toast('Queued: ' + (reason || 'you are offline') + '. It will run again automatically.');
-}
-let flushing = false;
-async function flushQueue() {
-  if (flushing || !queue.length || !navigator.onLine) return;
-  flushing = true;
-  try {
-    while (queue.length) {
-      const item = queue[0];
-      let r;
-      try { r = await callClaude(item.text); }
-      catch (e) { if (e.retryable) break; queue.shift(); saveQueue(); toast(`Queued command failed: “${item.text}”`); continue; }
-      applyOps(r.ops); queue.shift(); save(); saveQueue(); render();
-      toast(`From queue: ${r.reply || item.text}`);
-    }
-  } finally { flushing = false; renderStatus(); }
-}
-
-function growInput() { const el = $('#cmdInput'); el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
-function setInput(v) { $('#cmdInput').value = v; growInput(); }
-$('#cmdInput').addEventListener('input', growInput);
-// Enter sends (like before); Shift+Enter adds a new line.
-$('#cmdInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#cmdForm').requestSubmit(); }
-});
-$('#cmdForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  stopVoice();
-  const text = $('#cmdInput').value.trim(); if (!text) return;
-  setInput('');
-  runCommand(text);
-});
-
-// ---------- voice ----------
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let lang = localStorage.getItem(LKEY) || 'fr-FR';
-let rec = null;
-function renderLang() { $('#langBtn').textContent = lang.startsWith('fr') ? 'FR' : 'EN'; }
-$('#langBtn').onclick = () => { lang = lang.startsWith('fr') ? 'en-US' : 'fr-FR'; localStorage.setItem(LKEY, lang); renderLang(); };
-// Voice never sends by itself: it keeps listening through pauses until you tap
-// the mic again, and writes into the box so you can fix the text before Send.
-let listening = false;
-let committed = '';   // text in the box before the segment being spoken now
-const joinText = (a, b) => (a && b) ? (/[\s\n]$/.test(a) ? a + b : a + ' ' + b) : (a || b);
-function setListening(on) {
-  listening = on;
-  $('#micBtn').classList.toggle('rec', on);
-  $('#cmd').classList.toggle('listening', on);
-  $('#micBtn').title = on ? 'Stop listening' : 'Speak';
-}
-function startVoice() {
-  committed = $('#cmdInput').value.trim();
-  if (NATIVE) { window.Android.startVoice(lang); return; }
-  if (!SR) { toast('Voice input is not supported in this browser. Use the keyboard mic instead.'); return; }
-  rec = new SR(); rec.lang = lang; rec.interimResults = true; rec.continuous = true;
-  let seen = 0; // results already committed in this browser session
-  rec.onresult = (ev) => {
-    let interim = '';
-    for (let i = seen; i < ev.results.length; i++) {
-      const r = ev.results[i];
-      if (r.isFinal) { committed = joinText(committed, r[0].transcript.trim()); seen = i + 1; }
-      else interim += r[0].transcript;
-    }
-    setInput(joinText(committed, interim.trim()));
+// --- continuous dictation from the Android side (MainActivity) ---
+let lang = 'fr-FR'; try { lang = localStorage.getItem('mytasks.lang') || 'fr-FR'; } catch (e) {}
+const NativeDictation = NATIVE ? (() => {
+  const cb = { partial: () => {}, final: () => {}, state: () => {} };
+  window.__voicePartial = (text) => cb.partial({ text });
+  window.__voiceFinal = (text) => cb.final({ text });
+  window.__voiceState = (on) => cb.state({ state: on ? 'listening' : 'idle', reason: 'stopped' });
+  window.__voiceError = (err) => { cb.state({ state: 'idle', reason: 'error' }); if (err && window.__toast) window.__toast(err); };
+  return {
+    start: () => { window.Android.startVoice(lang); return Promise.resolve(); },
+    stop: () => { window.Android.stopVoice(); return Promise.resolve(); },
+    onPartial: (f) => { cb.partial = f; }, onFinal: (f) => { cb.final = f; }, onState: (f) => { cb.state = f; },
   };
-  rec.onerror = (ev) => { if (ev.error !== 'no-speech' && ev.error !== 'aborted') toast('Mic: ' + ev.error); };
-  // The browser also ends after silence: start again until the user taps stop.
-  rec.onend = () => { if (listening) { seen = 0; try { rec.start(); } catch { stopVoice(); } } else rec = null; };
-  rec.start(); setListening(true);
-}
-function stopVoice() {
-  if (!listening) return;
-  if (NATIVE) { window.Android.stopVoice(); return; }
-  setListening(false); setInput(committed);
-  if (rec) rec.stop();
-}
-window.__voiceState = (on) => { setListening(on); if (!on) { setInput(committed); $('#cmdInput').focus(); } };
-window.__voicePartial = (text) => setInput(joinText(committed, text.trim()));
-window.__voiceFinal = (text) => { committed = joinText(committed, text.trim()); setInput(committed); };
-window.__voiceError = (err) => { setListening(false); if (err) toast(err); };
-$('#micBtn').onclick = () => { if (listening) stopVoice(); else startVoice(); };
+})() : null;
 
-// ---------- export / import ----------
-$('#exportBtn').onclick = () => {
-  if (NATIVE) { window.Android.saveFile(`my-tasks-${todayISO()}.json`, JSON.stringify(state, null, 2)); return; }
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = `my-tasks-${todayISO()}.json`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+// ======================================================================
+// The artifact's page, with capture and dictation adapted for the phone.
+// ======================================================================
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date());
+const fmt=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+const PR={high:0,medium:1,low:2};
+const DEF=['BPCE','42','42AI','Personal'];
+const inp=$('#inp'),list=$('#list'),chips=$('#chips'),subchips=$('#subchips'),mic=$('#mic'),go=$('#go'),hint=$('#hint'),cap=$('#cap');
+let db=null,dict=null,listening=false,base='',busy=false,pending=false;
+let tasks=[],sections=DEF.slice(),subs={},loaded=false,note='',view='today',subView=null,openId=null,showDone=false,clearArm=false,manageOpen=false;
+const collapsed=new Set();
+let secColors={},subColors={},colOpen=null;
+const PAL=[["red", "Red"], ["orange", "Orange"], ["yellow", "Yellow"], ["green", "Green"], ["teal", "Teal"], ["blue", "Blue"], ["purple", "Purple"], ["pink", "Pink"]];
+const col=k=>PAL.some(p=>p[0]===k)?k:null;
+const tc=k=>col(k)?` tc c-${col(k)}`:'';
+const cdot=k=>col(k)?`<i class="cd c-${col(k)}" aria-hidden="true"></i>`:'';
+const secCol=s=>col(secColors[s]);
+const subCol=(s,u)=>col((subColors[s]||{})[u]);
+const swatches=(act,cur,attrs)=>`<div class="sw" role="group" aria-label="Colour"><button class="dot none${col(cur)?'':' on'}" data-act="${act}" data-c="" ${attrs||''} aria-label="No colour"></button>${PAL.map(([k,l])=>`<button class="dot c-${k}${col(cur)===k?' on':''}" data-act="${act}" data-c="${k}" ${attrs||''} aria-label="${l}"></button>`).join('')}</div>`;
+let drag=null,press=null,suppressClick=false;
+try{view=localStorage.getItem('mt-view')||'today';subView=localStorage.getItem('mt-sub')||null}catch(e){}
+const remember=()=>{try{localStorage.setItem('mt-view',view);subView?localStorage.setItem('mt-sub',subView):localStorage.removeItem('mt-sub')}catch(e){}};
+const subsOf=s=>subs[s]||[];
+const steps=t=>Array.isArray(t.steps)?t.steps.filter(s=>s&&typeof s==='object').map(s=>({t:String(s.t||''),d:!!s.d,...(col(s.c)?{c:s.c}:{})})):[];
+const cleanSteps=a=>Array.isArray(a)?a.map(x=>String(typeof x==='object'&&x?x.t||'':x||'').trim().slice(0,200)).filter(Boolean).slice(0,30).map(t=>({t,d:false})):[];
+
+const dueInfo=t=>{
+  if(!t.due)return null;const td=today();
+  if(!t.done&&t.due<td)return{c:'late',x:'Overdue · '+fmt(t.due)};
+  if(t.due===td)return{c:'now',x:'Today'};
+  if(t.due===addDays(1))return{c:'',x:'Tomorrow'};
+  const diff=(new Date(t.due+'T12:00')-new Date(td+'T12:00'))/864e5;
+  if(diff>0&&diff<7)return{c:'',x:new Date(t.due+'T12:00').toLocaleDateString('en-GB',{weekday:'long'})};
+  return{c:'',x:fmt(t.due)};
 };
-$('#importBtn').onclick = () => $('#importFile').click();
-$('#importFile').onchange = async (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  try {
-    const s = JSON.parse(await f.text());
-    if (!Array.isArray(s.sections) || !Array.isArray(s.tasks)) throw new Error('not a My Tasks export');
-    commit(() => { state = s; }, 'Imported');
-  } catch (err) { toast('Import failed: ' + err.message); }
-  e.target.value = '';
+const sortT=(a,b)=>{const x=a.due||'9999',y=b.due||'9999';return x<y?-1:x>y?1:((PR[a.priority]??1)-(PR[b.priority]??1))||((a.created||0)-(b.created||0))};
+const rk=t=>typeof t.rank==='number'?t.rank:(t.created||0);
+const byRank=(a,b)=>rk(a)-rk(b);
+const isDue=t=>!t.done&&t.due&&t.due<=today();
+const doneToday=t=>t.done&&t.doneAt&&iso(new Date(t.doneAt))===today();
+const isSecView=()=>sections.includes(view);
+const defaultSec=()=>isSecView()?view:sections.includes('Personal')?'Personal':(sections[0]||'Inbox');
+const defaultSub=sec=>isSecView()&&sec===view&&subView&&subsOf(view).includes(subView)?subView:null;
+
+let tt=null,undoFn=null;
+function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').hidden=!undo;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},undo?7000:5000)}
+window.__toast=toast;
+$('#tundo').onclick=()=>{const f=undoFn;$('#toast').hidden=true;undoFn=null;if(f)f()};
+
+function renderChips(){
+  const n=tasks.filter(isDue).length;
+  const items=[['today','Today',n],['all','All',null],...sections.map(s=>[s,s,tasks.filter(t=>!t.done&&t.section===s).length])];
+  chips.innerHTML=items.map(([v,l,c])=>`<button class="chip" data-v="${esc(v)}" aria-pressed="${view===v}">${cdot(secColors[v])}${esc(l)}${c?`<b>${c}</b>`:''}</button>`).join('');
+  const ss=isSecView()?subsOf(view):[];
+  if(subView&&!ss.includes(subView))subView=null;
+  subchips.hidden=!ss.length;
+  subchips.innerHTML=ss.length?[['','Everything in '+view,null],...ss.map(u=>[u,u,tasks.filter(t=>!t.done&&t.section===view&&t.sub===u).length])].map(([v,l,c])=>`<button class="chip" data-v="${esc(v)}" aria-pressed="${(subView||'')===v}">${v?cdot((subColors[view]||{})[v]):''}${esc(l)}${c?`<b>${c}</b>`:''}</button>`).join(''):'';
+  const d=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  $('#sub').textContent=note||(d+(loaded?` · ${n?n+' due or overdue':'nothing due'}`:''));
+}
+const secOpts=cur=>{const all=sections.includes(cur)||!cur?sections:[...sections,cur];return all.map(s=>`<option${s===cur?' selected':''}>${esc(s)}</option>`).join('')};
+const subOpts=(sec,cur)=>{const ss=subsOf(sec),all=!cur||ss.includes(cur)?ss:[...ss,cur];return `<option value=""${cur?'':' selected'}>None</option>`+all.map(u=>`<option${u===cur?' selected':''}>${esc(u)}</option>`).join('')};
+function editHTML(t){return `<div class="edit">
+<label>Task<input id="e-title" data-f="title" value="${esc(t.title)}"></label>
+<div class="erow"><label>Section<select id="e-sec" data-f="section">${secOpts(t.section)}</select></label>
+<label>Subsection<select id="e-subs" data-f="sub">${subOpts(t.section,t.sub)}</select></label>
+<label>Due<input id="e-due" type="date" data-f="due" value="${esc(t.due||'')}"></label>
+<label>Priority<select id="e-pri" data-f="priority">${['high','medium','low'].map(p=>`<option value="${p}"${(t.priority||'medium')===p?' selected':''}>${p[0].toUpperCase()+p.slice(1)}</option>`).join('')}</select></label></div>
+<label>Notes<textarea id="e-notes" rows="2" data-f="notes">${esc(t.notes||'')}</textarea></label>
+<div class="crow"><span class="sl">Colour</span>${swatches('tcol',t.color)}</div>
+<div class="steps"><span class="sl">Subtasks</span>${steps(t).length?`<ul>${steps(t).map((s,k)=>`<li class="step${s.d?' sd':''}${tc(s.c)}"><span class="grip" data-drag="step" data-id="${esc(t.id)}" data-k="${k}" role="img" aria-label="Hold to move subtask"><svg viewBox="0 0 12 20" width="10" height="18" fill="currentColor"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></svg></span><button class="chk" data-act="stog" data-k="${k}" aria-label="${s.d?'Mark subtask not done':'Mark subtask done'}"><span></span></button><input id="st-${k}" data-step="${k}" value="${esc(s.t)}" aria-label="Subtask"><button class="cbtn${col(s.c)?' c-'+col(s.c):''}" data-act="scolopen" data-k="${k}" aria-label="Subtask colour" aria-expanded="${colOpen==='s:'+t.id+':'+k}"></button><button class="ghost x" data-act="sdel" data-k="${k}" aria-label="Remove subtask">×</button></li>${colOpen==='s:'+t.id+':'+k?`<li class="swrow">${swatches('scol',s.c,`data-k="${k}"`)}</li>`:''}`).join('')}</ul>`:''}<div class="mrow"><input id="st-new" placeholder="Add a subtask" aria-label="Add a subtask" enterkeyhint="done"><button class="ghost" data-act="sadd">Add</button></div></div>
+<div class="eact"><button class="ghost red" data-act="del">Delete</button><button class="ghost" data-act="close">Close</button></div></div>`}
+// mode: 'full' shows section › subsection, 'sub' shows the subsection, 'none' shows neither
+function row(t,mode,drag){
+  const di=dueInfo(t),open=openId===t.id;
+  const where=mode==='full'?[t.section,t.sub].filter(Boolean).join(' › '):mode==='sub'?(t.sub||''):'';
+  return `<li class="task${t.done?' done':''}${t.priority==='high'&&!t.done?' hi':''}${tc(t.color)}" data-id="${esc(t.id)}"${drag?' data-drag="task"':''}>
+<button class="chk" data-act="toggle" aria-label="${t.done?'Mark not done':'Mark done'}"><span></span></button>
+<button class="main" data-act="open" aria-expanded="${open}"><span class="tt">${esc(t.title)}</span><span class="meta">${where?`<span class="sec">${mode==='full'?cdot(secColors[t.section]):''}${esc(where)}</span>`:''}${di?`<span class="due ${di.c}">${esc(di.x)}</span>`:''}${t.priority==='high'&&!t.done?'<span class="hi-t">High</span>':''}${t.priority==='low'?'<span>Low</span>':''}${steps(t).length?`<span class="prog">${steps(t).filter(s=>s.d).length}/${steps(t).length} subtasks</span>`:''}${t.notes?'<span>Has note</span>':''}</span></button>
+${open?editHTML(t):''}</li>`;
+}
+function qa(sec,sub,due,indent){
+  const to=sub?sec+' › '+sub:sec;
+  return `<form class="qa${indent?' in':''}" data-key="${esc(sec+'|'+(sub||'')+'|'+(due||''))}" data-sec="${esc(sec)}" data-sub="${esc(sub||'')}" data-due="${esc(due||'')}"><span class="plus" aria-hidden="true">+</span><input placeholder="${due?'Add a task for today':'Add a task to '+esc(to)}" aria-label="Add a task to ${esc(to)}" enterkeyhint="done" autocomplete="off"></form>`;
+}
+const grp=(s,u,l,mode)=>l.length?`<ul data-s="${esc(s)}" data-u="${esc(u)}">${l.map(t=>row(t,mode||'none',true)).join('')}</ul>`:'';
+function secBody(s,open,showEmpty){
+  const ss=subsOf(s);let h='';
+  const loose=open.filter(t=>!t.sub||!ss.includes(t.sub));
+  h+=grp(s,'',loose,'sub')+qa(s,null,null);
+  for(const u of ss){
+    const l=open.filter(t=>t.sub===u);
+    if(!l.length&&!showEmpty)continue;
+    h+=`<div class="subblk" data-s="${esc(s)}" data-u="${esc(u)}"><h3 class="subh${tc(subCol(s,u))}" data-drag="sub" data-s="${esc(s)}" data-u="${esc(u)}"><span>${esc(u)}</span><small>${l.length?l.length+' open':'empty'}</small></h3>${grp(s,u,l)}${qa(s,u,null,true)}</div>`;
+  }
+  return h;
+}
+function doneBlock(done,mode){
+  if(!done.length)return '';
+  return `<button class="donebar" data-act="done" aria-expanded="${showDone}">${showDone?'Hide':'Show'} completed (${done.length})</button>${showDone?`<ul>${done.map(t=>row(t,mode)).join('')}</ul><button class="ghost clear" data-act="clear">${clearArm?`Tap again to delete ${done.length}`:'Clear completed'}</button>`:''}`;
+}
+function manageHTML(){
+  return `<details class="manage"${manageOpen?' open':''}><summary>Edit sections and subsections</summary>${sections.map((s,i)=>`<div class="mrow"><button class="cbtn${secCol(s)?' c-'+secCol(s):''}" data-act="ccolopen" data-o="${'c:'+i}" aria-label="Colour of ${esc(s)}"></button><input id="sec-${i}" value="${esc(s)}" aria-label="Section name"><button class="ghost" data-act="ren" data-i="${i}">Rename</button><button class="ghost red" data-act="rm" data-i="${i}">Remove</button></div>${colOpen==='c:'+i?swatches('seccol',secColors[s],`data-i="${i}"`):''}${subsOf(s).map((u,j)=>`<div class="mrow sub"><button class="cbtn${subCol(s,u)?' c-'+subCol(s,u):''}" data-act="ccolopen" data-o="${'u:'+i+':'+j}" aria-label="Colour of ${esc(u)}"></button><input id="sub-${i}-${j}" value="${esc(u)}" aria-label="Subsection name"><button class="ghost" data-act="renu" data-i="${i}" data-j="${j}">Rename</button><button class="ghost red" data-act="rmu" data-i="${i}" data-j="${j}">Remove</button></div>${colOpen==='u:'+i+':'+j?swatches('subcol',subCol(s,u),`data-i="${i}" data-j="${j}"`):''}`).join('')}<div class="mrow sub"><input id="subnew-${i}" placeholder="New subsection in ${esc(s)}" aria-label="New subsection in ${esc(s)}"><button class="ghost" data-act="addsub" data-i="${i}">Add</button></div>`).join('')}<div class="mrow"><input id="sec-new" placeholder="New section" aria-label="New section"><button class="ghost" data-act="addsec">Add</button></div></details>`;
+}
+function render(force){
+  if(drag){pending=true;return}
+  if(!force&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.edit')){pending=true;return}
+  pending=false;renderChips();
+  if(!loaded&&!tasks.length){list.innerHTML=`<p class="note">${esc(note||'Loading your tasks…')}</p>`;return}
+  let h='';
+  if(view==='all'){
+    const secs=[...sections,...new Set(tasks.map(t=>t.section).filter(s=>s&&!sections.includes(s)))];
+    for(const s of secs){
+      const open=tasks.filter(t=>!t.done&&t.section===s).sort(byRank);
+      const shut=collapsed.has(s);
+      h+=`<div class="secblk" data-s="${esc(s)}"><button class="sech${tc(secCol(s))}" data-act="sec" data-n="${esc(s)}"${sections.includes(s)?` data-drag="sec" data-s="${esc(s)}"`:''} aria-expanded="${!shut}"><span>${cdot(secColors[s])}${esc(s)}</span><small>${open.length?open.length+' open':'empty'} ${shut?'+':'−'}</small></button>${shut?'':secBody(s,open,false)}</div>`;
+    }
+    h+=doneBlock(tasks.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)),'full');
+    h+=manageHTML();
+  }else if(isSecView()){
+    const open=tasks.filter(t=>!t.done&&t.section===view&&(!subView||t.sub===subView)).sort(byRank);
+    const where=subView?view+' › '+subView:view;
+    h+=subView?grp(view,subView,open)+qa(view,subView,null):secBody(view,open,true);
+    if(!open.length)h+=`<p class="note">No open tasks in ${esc(where)} yet.</p>`;
+    h+=doneBlock(tasks.filter(t=>t.done&&t.section===view&&(!subView||t.sub===subView)).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)),subView?'none':'sub');
+  }else{
+    const open=tasks.filter(isDue).sort(sortT);
+    h+=(open.length?`<ul>${open.map(t=>row(t,'full')).join('')}</ul>`:'')+qa(defaultSec(),null,'today');
+    if(!open.length)h+='<p class="note">Nothing due today. Enjoy it, or check All.</p>';
+    h+=doneBlock(tasks.filter(doneToday).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)),'full');
+  }
+  const ae=document.activeElement,qf=ae&&ae.closest&&ae.closest('form.qa'),qk=qf?qf.dataset.key:null,qv=qf?ae.value:'';
+  list.innerHTML=h;
+  if(qk){const f=[...list.querySelectorAll('form.qa')].find(x=>x.dataset.key===qk);if(f){const i=f.querySelector('input');i.value=qv;i.focus()}}
+}
+list.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.manage'))manageOpen=e.target.open},true);
+list.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.edit')))render()},0));
+
+const q=new Map();
+function chain(id,fn){const p=(q.get(id)||Promise.resolve()).then(fn).catch(e=>toast('Could not save ('+((e&&e.code)||'error')+')'));q.set(id,p);return p}
+const ref=id=>db.collection('tasks').doc(id);
+function write(id,patch){const t=tasks.find(x=>x.id===id);if(t)Object.assign(t,patch);return chain(id,()=>ref(id).update(patch))}
+function toggle(id){const t=tasks.find(x=>x.id===id);if(!t||!db)return;const done=!t.done;write(id,{done,doneAt:done?Date.now():null});render(true);if(done)toast('Done: '+t.title,()=>{write(id,{done:false,doneAt:null});render(true)})}
+function del(id){const t=tasks.find(x=>x.id===id);if(!t)return;const {id:_,...body}=t;tasks=tasks.filter(x=>x!==t);openId=null;chain(id,()=>ref(id).delete());render(true);toast('Deleted',()=>chain(id,()=>ref(id).set(body)))}
+async function clearDone(){
+  const done=tasks.filter(t=>t.done&&(view==='all'||(isSecView()?t.section===view&&(!subView||t.sub===subView):doneToday(t))));
+  clearArm=false;tasks=tasks.filter(t=>!done.includes(t));render(true);
+  for(const t of done)await chain(t.id,()=>ref(t.id).delete());
+  toast(`Cleared ${done.length} completed`);
+}
+const saveSections=()=>chain('meta',()=>db.doc('meta/sections').set({list:sections,subs,colors:secColors,subColors}));
+async function renameSec(i){
+  const nv=($('#sec-'+i).value||'').trim().slice(0,40),old=sections[i];
+  if(!nv||nv===old)return;if(sections.includes(nv)){toast('That section already exists');return}
+  sections=sections.map(s=>s===old?nv:s);
+  if(subs[old]){subs={...subs,[nv]:subs[old]};delete subs[old]}
+  if(secColors[old]){secColors={...secColors,[nv]:secColors[old]};delete secColors[old]}
+  if(subColors[old]){subColors={...subColors,[nv]:subColors[old]};delete subColors[old]}
+  if(view===old)view=nv;remember();await saveSections();
+  for(const t of tasks.filter(t=>t.section===old))write(t.id,{section:nv});
+  render(true);toast(`Renamed to ${nv}`);
+}
+function removeSec(i){
+  const s=sections[i];
+  if(tasks.some(t=>!t.done&&t.section===s)){toast('Move or finish its open tasks first');return}
+  sections=sections.filter(x=>x!==s);subs={...subs};delete subs[s];secColors={...secColors};delete secColors[s];subColors={...subColors};delete subColors[s];
+  if(view===s){view='all';subView=null;remember()}
+  saveSections();render(true);toast('Removed '+s);
+}
+function addSec(name){name=(name||'').trim().slice(0,40);if(!name||sections.includes(name))return;sections=[...sections,name];saveSections();render(true)}
+function addSub(i,name){
+  const s=sections[i];name=(name||'').trim().slice(0,40);
+  if(!s||!name)return;if(subsOf(s).includes(name)){toast('That subsection already exists');return}
+  subs={...subs,[s]:[...subsOf(s),name]};saveSections();render(true);toast(`Added ${s} › ${name}`);
+}
+async function renameSub(i,j){
+  const s=sections[i],old=subsOf(s)[j],nv=($(`#sub-${i}-${j}`).value||'').trim().slice(0,40);
+  if(!old||!nv||nv===old)return;if(subsOf(s).includes(nv)){toast('That subsection already exists');return}
+  subs={...subs,[s]:subsOf(s).map(u=>u===old?nv:u)};
+  if(subColors[s]&&subColors[s][old]){const m={...subColors[s],[nv]:subColors[s][old]};delete m[old];subColors={...subColors,[s]:m}}
+  if(view===s&&subView===old){subView=nv;remember()}
+  await saveSections();
+  for(const t of tasks.filter(t=>t.section===s&&t.sub===old))write(t.id,{sub:nv});
+  render(true);toast(`Renamed to ${nv}`);
+}
+function removeSub(i,j){
+  const s=sections[i],u=subsOf(s)[j];if(!u)return;
+  if(tasks.some(t=>!t.done&&t.section===s&&t.sub===u)){toast('Move or finish its open tasks first');return}
+  subs={...subs,[s]:subsOf(s).filter(x=>x!==u)};
+  if(subColors[s]&&subColors[s][u]){const m={...subColors[s]};delete m[u];subColors={...subColors,[s]:m}}
+  if(view===s&&subView===u){subView=null;remember()}
+  saveSections();render(true);toast(`Removed ${s} › ${u}`);
+}
+
+list.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const li=b.closest('li.task'),id=li&&li.dataset.id,a=b.dataset.act,i=+b.dataset.i,j=+b.dataset.j;
+  if(a!=='clear')clearArm=false;
+  if(a==='toggle')toggle(id);
+  else if(a==='open'){openId=openId===id?null:id;render(true)}
+  else if(a==='close'){openId=null;render(true)}
+  else if(a==='del')del(id);
+  else if(a==='sec'){const n=b.dataset.n;collapsed.has(n)?collapsed.delete(n):collapsed.add(n);render(true)}
+  else if(a==='done'){showDone=!showDone;render(true)}
+  else if(a==='clear'){if(clearArm)clearDone();else{clearArm=true;render(true)}}
+  else if(a==='ren')renameSec(i);
+  else if(a==='rm')removeSec(i);
+  else if(a==='addsec')addSec($('#sec-new').value);
+  else if(a==='addsub')addSub(i,$('#subnew-'+i).value);
+  else if(a==='renu')renameSub(i,j);
+  else if(a==='rmu')removeSub(i,j);
+  else if(a==='stog'||a==='sdel'||a==='sadd')stepAct(id,a,+b.dataset.k);
+  else if(a==='tcol'){write(id,{color:col(b.dataset.c)});render(true)}
+  else if(a==='scolopen'){const o='s:'+id+':'+b.dataset.k;colOpen=colOpen===o?null:o;render(true)}
+  else if(a==='scol'){const t=tasks.find(x=>x.id===id),k=+b.dataset.k;if(t){const st=steps(t);if(st[k]){st[k]={...st[k]};if(col(b.dataset.c))st[k].c=b.dataset.c;else delete st[k].c;write(id,{steps:st})}}colOpen=null;render(true)}
+  else if(a==='ccolopen'){const o=b.dataset.o;colOpen=colOpen===o?null:o;render(true)}
+  else if(a==='seccol'){const sn=sections[i];if(sn){secColors={...secColors};if(col(b.dataset.c))secColors[sn]=b.dataset.c;else delete secColors[sn];saveSections()}colOpen=null;render(true)}
+  else if(a==='subcol'){const sn=sections[i],u=subsOf(sn)[j];if(u){const m={...(subColors[sn]||{})};if(col(b.dataset.c))m[u]=b.dataset.c;else delete m[u];subColors={...subColors,[sn]:m};saveSections()}colOpen=null;render(true)}
+});
+function stepAct(id,a,k){
+  const t=tasks.find(x=>x.id===id);if(!t)return;
+  let s=steps(t);
+  if(a==='stog'){if(!s[k])return;s[k]={...s[k],d:!s[k].d}}
+  else if(a==='sdel'){const gone=s[k];if(!gone)return;s=s.filter((_,n)=>n!==k);write(id,{steps:s});render(true);toast('Subtask removed',()=>{const c=steps(tasks.find(x=>x.id===id)||{});c.splice(k,0,gone);write(id,{steps:c});render(true)});return}
+  else{const v=($('#st-new').value||'').trim().slice(0,200);if(!v)return;if(s.length>=30){toast('30 subtasks at most');return}s=[...s,{t:v,d:false}]}
+  write(id,{steps:s});render(true);
+  if(a==='sadd'){const n=$('#st-new');if(n)n.focus()}
+  if(a==='stog'&&s.length&&s.every(x=>x.d)&&!t.done)toast('All subtasks done. Tick the task when it is finished.');
+}
+list.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='st-new'){e.preventDefault();const li=e.target.closest('li.task');if(li)stepAct(li.dataset.id,'sadd',0)}});
+list.addEventListener('change',e=>{
+  const f=e.target.dataset&&e.target.dataset.f;if(!f)return;
+  const id=e.target.closest('li.task').dataset.id;let v=e.target.value;
+  if(f==='title'){v=v.trim();if(!v)return}
+  if(f==='due')v=v||null;
+  if(f==='notes')v=v.slice(0,2000);
+  if(f==='section'){write(id,{section:v,sub:null});render(true);return}
+  if(f==='sub')v=v||null;
+  write(id,{[f]:v});
+});
+list.addEventListener('change',e=>{
+  const k=e.target.dataset&&e.target.dataset.step;if(k===undefined)return;
+  const id=e.target.closest('li.task').dataset.id,t=tasks.find(x=>x.id===id);if(!t)return;
+  const v=e.target.value.trim().slice(0,200),s=steps(t);if(!s[+k])return;
+  if(!v){e.target.value=s[+k].t;return}
+  s[+k]={...s[+k],t:v};write(id,{steps:s});
+});
+chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;view=b.dataset.v;subView=null;openId=null;showDone=false;clearArm=false;remember();render(true)});
+subchips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;subView=b.dataset.v||null;openId=null;showDone=false;clearArm=false;remember();render(true)});
+
+// ---- hold and drag to reorder: sections (All view), subsections, tasks, subtasks ----
+const ghost=$('#ghost'),dropline=$('#dropline');
+const HOLD=380;
+let lastX=0,lastY=0,scrollTimer=null;
+const unpress=()=>{if(!press)return;clearTimeout(press.timer);clearTimeout(press.tint);if(press.el)press.el.classList.remove('holding');press=null};
+const dragEl=t=>{const g=t&&t.closest&&t.closest('.grip');if(g&&list.contains(g))return g;const el=t&&t.closest&&t.closest('[data-drag]');if(!el||!list.contains(el))return null;if(t.closest('.edit,.chk,input,select,textarea,form.qa'))return null;return el};
+let longPress=false;
+list.addEventListener('touchstart',e=>{
+  longPress=false;
+  if(drag||e.touches.length>1)return;
+  const el=dragEl(e.target);if(!el)return;
+  const p=e.touches[0];lastX=p.clientX;lastY=p.clientY;
+  if(el.dataset.drag==='step'){longPress=true;startDrag(el);return}
+  press={el,sx:p.clientX,sy:p.clientY,t0:Date.now(),tint:setTimeout(()=>el.classList.add('holding'),140),timer:setTimeout(()=>{if(press){longPress=true;startDrag(press.el)}},HOLD)};
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+  const p=e.touches[0];if(!p)return;lastX=p.clientX;lastY=p.clientY;
+  if(press&&!drag&&Math.hypot(p.clientX-press.sx,p.clientY-press.sy)>10)unpress();
+  if(drag){e.preventDefault();moveDrag()}
+},{passive:false});
+document.addEventListener('touchend',e=>{
+  if(press){if(Date.now()-press.t0>=HOLD)longPress=true;unpress()}
+  if(drag){e.preventDefault();endDrag(true)}
+  if(longPress){suppressClick=true;setTimeout(()=>{suppressClick=false;longPress=false},500)}
+},{passive:false});
+document.addEventListener('touchcancel',()=>{unpress();if(drag)endDrag(false)});
+list.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button>0||drag)return;
+  const el=dragEl(e.target);if(!el)return;
+  press={el,sx:e.clientX,sy:e.clientY,mouse:true};
+});
+document.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse')return;
+  lastX=e.clientX;lastY=e.clientY;
+  if(press&&press.mouse&&!drag&&Math.hypot(e.clientX-press.sx,e.clientY-press.sy)>6)startDrag(press.el);
+  if(drag)moveDrag();
+});
+document.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')return;if(press&&press.mouse)press=null;if(drag)endDrag(true)});
+list.addEventListener('contextmenu',e=>{if(drag||press||longPress||e.target.closest('[data-drag]'))e.preventDefault()});
+list.addEventListener('click',e=>{if(suppressClick||longPress){e.preventDefault();e.stopPropagation();suppressClick=false;longPress=false}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag)endDrag(false)});
+
+function startDrag(el){
+  unpress();el.classList.remove('holding');
+  const kind=el.dataset.drag;
+  if(kind==='step')el=el.closest('li.step');
+  drag={el,kind,s:el.dataset.s||null,u:el.dataset.u||'',id:(kind==='step'?el.querySelector('.grip').dataset.id:el.dataset.id)||null,k:kind==='step'?+el.querySelector('.grip').dataset.k:null,target:null};
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(x){}
+  el.classList.add('dragging');document.body.classList.add('drag-on');
+  ghost.textContent=kind==='step'?((el.querySelector('input')||{}).value||'Subtask'):kind==='task'?(el.querySelector('.tt')||el).textContent:kind==='sub'?drag.u:drag.s;
+  ghost.hidden=false;
+  if(kind!=='step')openId=null;
+  scrollTimer=setInterval(()=>{
+    const edge=72;let dy=0;
+    if(lastY<edge)dy=-Math.ceil((edge-lastY)/6);else if(lastY>innerHeight-edge)dy=Math.ceil((lastY-innerHeight+edge)/6);
+    if(dy){scrollBy(0,dy);moveDrag()}
+  },16);
+  moveDrag();
+}
+function slotIn(blocks,y){
+  for(let i=0;i<blocks.length;i++){const r=blocks[i].getBoundingClientRect();if(y<r.top+r.height/2)return{i,edge:r.top,left:r.left,width:r.width}}
+  const r=blocks.length?blocks[blocks.length-1].getBoundingClientRect():null;
+  return r?{i:blocks.length,edge:r.bottom,left:r.left,width:r.width}:null;
+}
+function taskTarget(x,y){
+  const hit=document.elementFromPoint(Math.min(Math.max(x,1),innerWidth-1),y);
+  if(!hit||!list.contains(hit))return drag.target;
+  const li=hit.closest('li.task[data-drag]');
+  if(li&&li.parentElement.matches('ul[data-s]')){
+    const ul=li.parentElement,lis=[...ul.children].filter(n=>n!==drag.el),r=li.getBoundingClientRect();
+    if(li===drag.el)return drag.target;
+    const after=y>r.top+r.height/2,idx=lis.indexOf(li)+(after?1:0);
+    return{s:ul.dataset.s,u:ul.dataset.u,ids:lis.map(n=>n.dataset.id),idx,edge:after?r.bottom:r.top,left:r.left,width:r.width};
+  }
+  const box=hit.closest('form.qa,.subblk,.secblk');if(!box)return drag.target;
+  let s,u;
+  if(box.matches('form.qa')){s=box.dataset.sec;u=box.dataset.sub||''}
+  else if(box.matches('.subblk')){s=box.dataset.s;u=box.dataset.u}
+  else{s=box.dataset.s;u=''}
+  if(!sections.includes(s))return drag.target;
+  const ul=[...list.querySelectorAll('ul[data-s]')].find(n=>n.dataset.s===s&&n.dataset.u===u);
+  const lis=ul?[...ul.children].filter(n=>n!==drag.el):[];
+  const atEnd=box.matches('form.qa');
+  const anchor=atEnd?box:(lis[0]||[...list.querySelectorAll('form.qa')].find(f=>f.dataset.sec===s&&(f.dataset.sub||'')===u)||box);
+  const r=anchor.getBoundingClientRect();
+  return{s,u,ids:lis.map(n=>n.dataset.id),idx:atEnd?lis.length:0,edge:r.top,left:r.left,width:r.width};
+}
+function moveDrag(){
+  ghost.style.transform=`translate(${Math.max(8,lastX-40)}px,${lastY-56}px)`;
+  let t=null;
+  if(drag.kind==='sec'){
+    const blocks=[...list.querySelectorAll('.secblk')].filter(b=>sections.includes(b.dataset.s));
+    t=slotIn(blocks,lastY);if(t)t.names=blocks.map(b=>b.dataset.s);
+  }else if(drag.kind==='sub'){
+    const blocks=[...list.querySelectorAll('.subblk')].filter(b=>b.dataset.s===drag.s);
+    t=slotIn(blocks,lastY);if(t)t.names=blocks.map(b=>b.dataset.u);
+  }else if(drag.kind==='step'){
+    const ul=drag.el.parentElement,blocks=ul?[...ul.children]:[];
+    t=slotIn(blocks,lastY);
+  }else t=taskTarget(lastX,lastY);
+  drag.target=t;
+  if(t){dropline.hidden=false;dropline.style.top=t.edge+'px';dropline.style.left=t.left+'px';dropline.style.width=t.width+'px'}
+  else dropline.hidden=true;
+}
+function endDrag(commit){
+  const d=drag;drag=null;clearInterval(scrollTimer);
+  ghost.hidden=true;dropline.hidden=true;document.body.classList.remove('drag-on');
+  if(d.el)d.el.classList.remove('dragging');
+  suppressClick=true;setTimeout(()=>{suppressClick=false},400);
+  if(commit&&d.target)drop(d);
+  render(true);
+}
+function reorder(all,names,name,i){
+  const before=names[i]&&names[i]!==name?names[i]:null;
+  const out=all.filter(x=>x!==name);
+  if(before){const k=out.indexOf(before);out.splice(k<0?out.length:k,0,name)}
+  else{const lastVisible=[...names].reverse().find(x=>x!==name);const k=lastVisible?out.indexOf(lastVisible)+1:out.length;out.splice(k,0,name)}
+  return out;
+}
+function drop(d){
+  const t=d.target;
+  if(d.kind==='sec'){
+    const next=reorder(sections,t.names,d.s,t.i);
+    if(next.join('\n')!==sections.join('\n')){sections=next;saveSections()}
+  }else if(d.kind==='sub'){
+    const cur=subsOf(d.s),next=reorder(cur,t.names,d.u,t.i);
+    if(next.join('\n')!==cur.join('\n')){subs={...subs,[d.s]:next};saveSections()}
+  }else if(d.kind==='step'){
+    const task=tasks.find(x=>x.id===d.id);if(!task)return;
+    const arr=steps(task),k=d.k;if(!arr[k])return;
+    const j=t.i>k?t.i-1:t.i;if(j===k)return;
+    const [it]=arr.splice(k,1);arr.splice(j,0,it);write(d.id,{steps:arr});
+  }else{
+    const task=tasks.find(x=>x.id===d.id);if(!task)return;
+    const ids=t.ids.filter(x=>x!==d.id),idx=Math.min(t.idx,ids.length);
+    const rOf=id=>{const o=tasks.find(x=>x.id===id);return o?rk(o):0};
+    const prev=idx>0?rOf(ids[idx-1]):null,next=idx<ids.length?rOf(ids[idx]):null;
+    const rank=prev!==null&&next!==null?(prev+next)/2:prev!==null?prev+1000:next!==null?next-1000:Date.now();
+    const patch={rank};
+    const curU=task.sub&&subsOf(task.section).includes(task.sub)?task.sub:'';
+    if(task.section!==t.s)patch.section=t.s;
+    if(task.section!==t.s||curU!==t.u)patch.sub=t.u||null;
+    write(d.id,patch);
+    if(patch.section||patch.sub!==undefined)toast('Moved to '+[t.s,t.u].filter(Boolean).join(' › '));
+  }
+}
+
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const wordRe=n=>new RegExp('(^|\\s)#?'+reEsc(n)+'(?=[\\s,.]|$)','i');
+const DAYS=[['sunday','dimanche'],['monday','lundi'],['tuesday','mardi'],['wednesday','mercredi'],['thursday','jeudi'],['friday','vendredi'],['saturday','samedi']];
+const PRE='(?:(?:by|on|for|due|pour|avant|le|d\'ici)\\s+)?';
+// fast, offline parsing for the "+ Add a task" lines (and when Claude is unavailable)
+function localParse(text,opts){
+  opts=opts||{};
+  let s=null,u=null,due=null,pri='medium',t=' '+text+' ';
+  if(opts.sec){s=opts.sec;u=opts.sub||null}
+  else{
+    for(const n of sections){const re=wordRe(n);if(re.test(t)){s=n;t=t.replace(re,' ');break}}
+    outer:for(const n of s?[s]:sections)for(const x of subsOf(n)){const re=wordRe(x);if(re.test(t)){s=n;u=x;t=t.replace(re,' ');break outer}}
+  }
+  const take=(words,val)=>{const re=new RegExp('\\b'+PRE+'(?:'+words+')\\b','i');if(due===null&&re.test(t)){due=val;t=t.replace(re,' ')}};
+  take("today|aujourd'hui|tonight|ce soir",today());
+  take('tomorrow|demain',addDays(1));
+  take('next week|la semaine prochaine',addDays(7));
+  for(let n=0;n<7&&due===null;n++)take(DAYS[n].join('|'),addDays((n-new Date().getDay()+7)%7));
+  if(/\b(urgent|asap|important)\b|(^|\s)!(?=\s|$)/i.test(t)){pri='high';t=t.replace(/\b(urgent|asap|important)\b|(^|\s)!(?=\s|$)/ig,' ')}
+  if(due===null&&opts.due==='today')due=today();
+  const sec=s||defaultSec();
+  const title=t.replace(/\s+/g,' ').replace(/^[\s,.;:-]+|[\s,;:-]+$/g,'').trim()||text.trim();
+  return{title:title.slice(0,200),section:sec,sub:u||(opts.sec?null:defaultSub(sec)),due,priority:pri,notes:'',steps:[]};
+}
+async function addTasks(items){
+  let changed=false;
+  for(const t of items){
+    if(!sections.includes(t.section)){sections=[...sections,t.section];changed=true}
+    if(t.sub&&!subsOf(t.section).includes(t.sub)){subs={...subs,[t.section]:[...subsOf(t.section),t.sub]};changed=true}
+  }
+  if(changed)await saveSections();
+  for(const t of items)await db.collection('tasks').doc().set({...t,done:false,doneAt:null,created:Date.now()});
+}
+const whereTxt=f=>`${[f.section,f.sub].filter(Boolean).join(' › ')}${f.due?' · '+dueInfo(f).x:''}`;
+const saveErr=e=>toast(e&&e.code==='quota_exceeded'?'Storage is full: clear completed tasks':'Could not save. Try again.');
+list.addEventListener('submit',e=>{
+  const f=e.target.closest('form.qa');if(!f)return;e.preventDefault();
+  const i=f.querySelector('input'),v=i.value.trim();if(!v)return;
+  i.value='';
+  const t=localParse(v,{sec:f.dataset.sec,sub:f.dataset.sub||null,due:f.dataset.due||null});
+  addTasks([t]).catch(saveErr);
+});
+
+// ---------- top bar: Claude reads what you typed or said and edits the list ----------
+// Unlike the artifact (which only adds), Claude here can also complete, change or delete tasks.
+const matchSec=raw=>{raw=String(raw||'').trim();return sections.find(s=>s.toLowerCase()===raw.toLowerCase())||(raw?raw.slice(0,40):null)};
+const matchSub=(sec,raw)=>{raw=String(raw||'').trim();if(!raw)return null;return subsOf(sec).find(u=>u.toLowerCase()===raw.toLowerCase())||raw.slice(0,40)};
+const okDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):null;
+const okPri=v=>['high','medium','low'].includes(v)?v:null;
+function claudeState(){
+  const recent=tasks.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)).slice(0,20);
+  return{
+    sections:sections.map(s=>({name:s,subsections:subsOf(s)})),
+    tasks:[...tasks.filter(t=>!t.done),...recent].map(t=>{
+      const o={id:t.id,title:t.title,section:t.section};
+      if(t.sub)o.subsection=t.sub;if(t.due)o.due=t.due;if(t.priority&&t.priority!=='medium')o.priority=t.priority;
+      if(t.done)o.done=true;if(t.notes)o.notes=t.notes.slice(0,200);
+      const st=steps(t);if(st.length)o.steps=st.map(s=>({t:s.t,d:s.d}));
+      return o;
+    }),
+  };
+}
+const buildPrompt=text=>`You are the command parser of a personal to-do app. Turn the user's note into edit operations.
+Today is ${new Date().toLocaleDateString('en-GB',{weekday:'long'})} ${today()}.
+Current list (JSON): ${JSON.stringify(claudeState())}
+Note: """${text.slice(0,2000)}"""
+Reply with ONLY one JSON object, no prose, no code fences:
+{"reply":"<very short confirmation or answer, in the note's language>","ops":[...]}
+Allowed ops:
+{"op":"add_task","title":"...","section":"...","subsection":null,"due":null,"priority":"medium","notes":"","steps":[]}
+{"op":"update_task","id":"<task id>", plus any of "title","section","subsection","due","priority","notes","done" (true/false),"steps" (full list of {"t":"...","d":false}) }
+{"op":"delete_task","id":"<task id>"}
+{"op":"add_section","name":"..."}
+{"op":"add_subsection","section":"...","name":"..."}
+Rules: one task per distinct thing to do; parts of one task are "steps", not separate tasks. "title": short and imperative, in the note's language, without date, section, subsection or priority words. "section": an existing section matched loosely (school or École 42 means 42, work or the bank means BPCE if those exist); a new name only if the note explicitly asks for one; otherwise null. "subsection": one of that section's subsections if the note names or clearly means it, otherwise null. "due": YYYY-MM-DD resolved from words like tomorrow, Friday, demain, vendredi, or null. "priority": "high" if urgent/important/asap, "low" if someday/low priority, else "medium". To complete, change or remove existing tasks, refer to them by id. If the note is a question, answer in "reply" with "ops": []. If it is ambiguous, change nothing and ask a short question in "reply".`;
+function applyOps(ops){
+  let n=0;
+  LocalDB.mutate(store=>{
+    const meta=store.meta;meta.subs=meta.subs||{};
+    const ensureSec=s=>{if(s&&!meta.list.includes(s))meta.list.push(s);return s};
+    const ensureSub=(s,u)=>{if(!u)return null;const l=meta.subs[s]||(meta.subs[s]=[]);if(!l.includes(u))l.push(u);return u};
+    for(const o of Array.isArray(ops)?ops:[]){
+      if(!o||typeof o!=='object')continue;
+      if(o.op==='add_section'){const s=matchSec(o.name);if(s){ensureSec(s);n++}}
+      else if(o.op==='add_subsection'){const s=matchSec(o.section),u=s&&matchSub(s,o.name);if(u){ensureSec(s);ensureSub(s,u);n++}}
+      else if(o.op==='add_task'){
+        const title=String(o.title||'').trim().slice(0,200);if(!title)continue;
+        const s=ensureSec(matchSec(o.section)||defaultSec()),u=ensureSub(s,matchSub(s,o.subsection)||defaultSub(s));
+        const now=Date.now()+n;
+        store.tasks[LocalDB.newId()]={title,section:s,sub:u,due:okDate(o.due),priority:okPri(o.priority)||'medium',notes:String(o.notes||'').slice(0,2000),steps:cleanSteps(o.steps),done:false,doneAt:null,created:now};
+        n++;
+      }else if(o.op==='update_task'){
+        const t=store.tasks[o.id];if(!t)continue;
+        if(o.title&&String(o.title).trim())t.title=String(o.title).trim().slice(0,200);
+        if(o.section){t.section=ensureSec(matchSec(o.section));t.sub=null}
+        if('subsection' in o)t.sub=ensureSub(t.section,matchSub(t.section,o.subsection));
+        if('due' in o)t.due=okDate(o.due);
+        if(okPri(o.priority))t.priority=o.priority;
+        if('notes' in o)t.notes=String(o.notes||'').slice(0,2000);
+        if('done' in o){t.done=!!o.done;t.doneAt=t.done?(t.doneAt||Date.now()):null}
+        if(Array.isArray(o.steps))t.steps=o.steps.map(x=>typeof x==='object'&&x?{t:String(x.t||'').slice(0,200),d:!!x.d}:{t:String(x||'').slice(0,200),d:false}).filter(x=>x.t).slice(0,30);
+        n++;
+      }else if(o.op==='delete_task'){if(store.tasks[o.id]){delete store.tasks[o.id];n++}}
+    }
+  });
+  return n;
+}
+
+const QKEY='mytasks.queue.v1';
+let queue=[];try{queue=JSON.parse(localStorage.getItem(QKEY))||[]}catch(e){}
+const saveQueue=()=>{try{localStorage.setItem(QKEY,JSON.stringify(queue))}catch(e){}renderStatus()};
+let claudeOk=false,nativeStatus=NATIVE?'ok':'browser';
+async function runClaude(text){
+  const before=LocalDB.dump();
+  const r=await askClaude(buildPrompt(text));
+  claudeOk=true;
+  const n=applyOps(r.ops);
+  const reply=typeof r.reply==='string'&&r.reply?r.reply:(n?'Done':'Nothing to change');
+  if(n)toast(reply,()=>{LocalDB.load(before)});else toast(reply);
+}
+async function capture(){
+  const text=inp.value.trim();if(!text||busy)return;
+  if(listening&&dict){dict.stop().catch(()=>{})}
+  if(!NATIVE||nativeStatus!=='ok'){
+    // No Claude here: add it as one task with the quick offline parser.
+    const t=localParse(text);
+    try{await addTasks([t]);setInput('');toast('Added to '+whereTxt(t)+(NATIVE?' (Claude not connected)':''))}catch(e){saveErr(e)}
+    return;
+  }
+  if(!navigator.onLine){queue.push({text,at:Date.now()});saveQueue();setInput('');toast('Offline: queued, it will run when Claude is reachable');return}
+  busy=true;go.disabled=true;cap.style.opacity='.6';hint.textContent='Asking Claude…';
+  try{await runClaude(text);setInput('')}
+  catch(e){
+    if(e.retryable){queue.push({text,at:Date.now()});saveQueue();setInput('');toast('Queued ('+e.message+'). It will run again automatically.')}
+    else toast('Error: '+e.message);
+  }
+  busy=false;go.disabled=false;cap.style.opacity='';hint.textContent=defaultHint();renderStatus();
+}
+let flushing=false;
+async function flushQueue(){
+  if(flushing||busy||!queue.length||!navigator.onLine||nativeStatus!=='ok')return;
+  flushing=true;
+  try{
+    while(queue.length){
+      const item=queue[0];
+      try{await runClaude(item.text)}
+      catch(e){if(e.retryable)break;toast('Queued note failed: “'+item.text.slice(0,60)+'”')}
+      queue.shift();saveQueue();
+    }
+  }finally{flushing=false;renderStatus()}
+}
+function renderStatus(){
+  const dot=$('#dot'),txt=$('#statusText');
+  const qn=queue.length?' · '+queue.length+' queued':'';
+  if(nativeStatus==='browser'){dot.className='';txt.textContent='Local'+qn;return}
+  if(nativeStatus==='no_termux'){dot.className='off';txt.textContent='No Termux'+qn;return}
+  if(nativeStatus==='no_permission'){dot.className='off';txt.textContent='Allow Termux'+qn;return}
+  const on=navigator.onLine;dot.className=on?'on':'off';txt.textContent=(on?'Claude':'Offline')+qn;
+}
+function checkHealth(){if(NATIVE){try{nativeStatus=window.Android.status()}catch(e){nativeStatus='no_termux'}}renderStatus();flushQueue()}
+window.checkHealth=checkHealth;
+window.addEventListener('online',checkHealth);window.addEventListener('offline',renderStatus);
+setInterval(checkHealth,30000);
+$('#status').onclick=()=>{if(NATIVE&&nativeStatus==='no_permission')window.Android.requestPermission();else if(queue.length)flushQueue()};
+
+const defaultHint=()=>(dict?'Type or tap the mic (pauses are fine), fix the text, then ✦. ':'Type, then ✦. ')+'Claude sorts it into section, date and subtasks, or edits existing tasks. Quick adds: the + lines below.';
+function growInput(){inp.style.height='auto';inp.style.height=inp.scrollHeight+'px'}
+function setInput(v){inp.value=v;base=v?v.trim()+' ':'';growInput()}
+inp.addEventListener('input',()=>{growInput();if(!listening)base=inp.value.trim()?inp.value.trim()+' ':''});
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();cap.requestSubmit()}});
+cap.addEventListener('submit',e=>{e.preventDefault();capture()});
+
+// ---------- mic: keeps listening through pauses; never sends by itself ----------
+const cancelBtn=$('#cancel');
+let before='',cancelled=false;
+function cancelRec(){
+  if(!dict||!listening)return;
+  cancelled=true;setInput(before);
+  dict.stop().catch(()=>{});
+  toast('Recording cancelled');
+}
+cancelBtn.addEventListener('click',cancelRec);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&listening)cancelRec()});
+mic.addEventListener('click',()=>{
+  if(!dict)return;
+  if(listening){dict.stop().catch(()=>{});return}
+  cancelled=false;before=inp.value.trim();
+  base=before?before+' ':'';
+  dict.start().catch(()=>toast('The mic could not start'));
+});
+function setupDict(d){
+  dict=d;mic.hidden=false;hint.textContent=defaultHint();
+  d.onPartial(({text})=>{if(!cancelled){inp.value=base+text;growInput()}});
+  d.onFinal(({text})=>{if(cancelled)return;base=(base+text).trim()+' ';inp.value=base;growInput()});
+  d.onState(({state})=>{
+    listening=state==='listening';
+    mic.classList.toggle('on',listening);mic.setAttribute('aria-pressed',String(listening));
+    cap.classList.toggle('listening',listening);
+    cancelBtn.hidden=!listening;
+    hint.textContent=listening?'Listening… pauses are fine. Tap the mic to stop, or × to cancel.':defaultHint();
+    if(listening)return;
+    if(cancelled){cancelled=false;setInput(before);return}
+    inp.value=inp.value.trim();growInput();inp.focus();
+  });
+}
+
+// ---------- language, backup ----------
+const renderLang=()=>{$('#langBtn').textContent=lang.startsWith('fr')?'FR':'EN'};
+$('#langBtn').onclick=()=>{lang=lang.startsWith('fr')?'en-US':'fr-FR';try{localStorage.setItem('mytasks.lang',lang)}catch(e){}renderLang();toast(lang.startsWith('fr')?'Voice: French':'Voice: English')};
+$('#exportBtn').onclick=()=>{
+  const name=`my-tasks-${today()}.json`,data=JSON.stringify(JSON.parse(LocalDB.dump()),null,2);
+  if(NATIVE){window.Android.saveFile(name,data);return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('#importBtn').onclick=()=>$('#importFile').click();
+$('#importFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const s=JSON.parse(await f.text());
+    if(!(s&&((s.tasks&&s.meta)||(Array.isArray(s.sections)&&Array.isArray(s.tasks)))))throw new Error('not a My Tasks backup');
+    const prev=LocalDB.dump();LocalDB.load(s);toast('Imported',()=>LocalDB.load(prev));
+  }catch(err){toast('Import failed: '+err.message)}
+  e.target.value='';
 };
 
-// ---------- health ----------
-async function checkHealth() {
-  if (NATIVE) { nativeStatus = window.Android.status(); serverUp = nativeStatus === 'ok'; }
-  else { try { const r = await fetch('/api/health', { cache: 'no-store' }); serverUp = r.ok; } catch { serverUp = false; } }
-  renderStatus();
-  if (serverUp) flushQueue();
+function boot(){
+  hint.textContent=defaultHint();renderLang();
+  db=LocalDB;
+  db.collection('tasks').onSnapshot(s=>{tasks=s.docs.map(d=>({id:d.id,...d.data()}));loaded=true;note='';render()});
+  db.doc('meta/sections').onSnapshot(s=>{
+    const d=s.exists?s.data():null;
+    if(d&&Array.isArray(d.list)&&d.list.length)sections=d.list.map(String).slice(0,30);
+    const o={};const raw=d&&d.subs&&typeof d.subs==='object'?d.subs:{};
+    for(const k of Object.keys(raw))if(Array.isArray(raw[k]))o[k]=raw[k].map(String).slice(0,30);
+    subs=o;
+    secColors={};const rc=d&&d.colors&&typeof d.colors==='object'?d.colors:{};
+    for(const k of Object.keys(rc))if(col(rc[k]))secColors[k]=rc[k];
+    subColors={};const rs=d&&d.subColors&&typeof d.subColors==='object'?d.subColors:{};
+    for(const k of Object.keys(rs))if(rs[k]&&typeof rs[k]==='object'){subColors[k]={};for(const u of Object.keys(rs[k]))if(col(rs[k][u]))subColors[k][u]=rs[k][u]}
+    render();
+  });
+  if(NativeDictation)setupDict(NativeDictation);
+  checkHealth();
 }
-window.addEventListener('online', checkHealth);
-window.addEventListener('offline', renderStatus);
-setInterval(checkHealth, 30000);
-
-window.checkHealth = checkHealth;
-$('#status').onclick = () => { if (NATIVE && nativeStatus === 'no_permission') window.Android.requestPermission(); };
-if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
-renderLang(); render(); checkHealth();
+boot();
+}
 </script>
-</body>
-</html>
+</body></html>
