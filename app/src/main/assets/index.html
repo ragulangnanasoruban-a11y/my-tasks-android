@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<title>My Tasks</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--fg:#1b1c1f;--muted:#6b6f76;--line:#e4e4e0;--accent:#3b5bdb;--danger:#c92a2a;--ok:#2f9e44;--warn:#e8590c}
+@media (prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1d24;--fg:#e9eaee;--muted:#9096a1;--line:#2a2e37;--accent:#7b93ff;--danger:#ff6b6b;--ok:#51cf66;--warn:#ffa94d}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;padding:12px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0;flex:1}
+.status{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-right:4px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--ok)}.dot.off{background:var(--warn)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.icon-btn{padding:6px 8px;border-radius:8px;color:var(--muted);font-size:14px}
+main{padding:4px 12px;max-width:720px;margin:0 auto}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden}
+.sec-head{display:flex;align-items:center;padding:10px 12px;font-weight:600;gap:8px}
+.sec-head .name{flex:1}
+.count{font-size:12px;color:var(--muted);font-weight:400;margin-left:4px}
+.sec-actions{display:flex;gap:8px;padding:0 12px 10px}
+.task{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
+.task input[type=checkbox]{width:20px;height:20px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.task .body{flex:1;min-width:0}
+.task .title{overflow-wrap:anywhere;cursor:text}
+.task.done .title{text-decoration:line-through;color:var(--muted)}
+.meta{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.overdue{color:var(--danger)}
+.editor{display:grid;gap:8px;margin-top:8px}
+.editor input,.editor textarea,.editor select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
+.row{display:flex;gap:8px;align-items:center}
+.btn{padding:8px 12px;border-radius:8px;background:var(--accent);color:#fff;font-size:14px}
+.btn.ghost{background:none;color:var(--fg);border:1px solid var(--line)}
+.btn.danger{background:none;color:var(--danger);border:1px solid var(--line)}
+.add{padding:6px 12px;border-top:1px solid var(--line)}
+.add input{font:inherit;color:inherit;background:none;border:0;padding:6px 0;width:100%;outline:none}
+.new-section{width:100%;padding:12px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);margin:12px 0}
+.empty{color:var(--muted);text-align:center;padding:32px 16px}
+.cmd{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.cmd form{display:flex;gap:8px;max-width:720px;margin:0 auto}
+.cmd input{flex:1;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 14px;min-width:0;outline:none}
+.round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);flex:none}
+.round svg{width:20px;height:20px}
+.round.primary{background:var(--accent);color:#fff;border:0}
+.round.rec{background:var(--danger);color:#fff;border:0}
+.cmd.busy form{opacity:.55;pointer-events:none}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:4;max-width:696px;margin:0 auto;background:var(--fg);color:var(--bg);border-radius:12px;padding:12px 14px;display:none;gap:12px;align-items:center;font-size:15px}
+.toast.show{display:flex}
+.toast .msg{flex:1;overflow-wrap:anywhere}
+.toast button{color:var(--bg);font-weight:600;text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <h1>My Tasks</h1>
+  <span class="status" id="status"><span class="dot" id="dot"></span><span id="statusText">…</span></span>
+  <button class="icon-btn" id="langBtn" title="Voice language">FR</button>
+  <button class="icon-btn" id="exportBtn" title="Export JSON">⇩</button>
+  <button class="icon-btn" id="importBtn" title="Import JSON">⇧</button>
+  <input type="file" id="importFile" accept="application/json" hidden>
+</header>
+
+<main id="list"></main>
+
+<div class="toast" id="toast"><span class="msg" id="toastMsg"></span><button id="toastAction" hidden>Undo</button></div>
+
+<div class="cmd" id="cmd">
+  <form id="cmdForm" autocomplete="off">
+    <input id="cmdInput" placeholder="Tell Claude… e.g. “add buy milk to Courses for tomorrow”" enterkeyhint="send">
+    <button type="button" class="round" id="micBtn" title="Speak">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <button type="submit" class="round primary" title="Send">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </form>
+</div>
+
+<script>
+const KEY = 'mytasks.state.v1', QKEY = 'mytasks.queue.v1', LKEY = 'mytasks.lang';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- state ----------
+let state = load();
+let queue = loadQueue();
+let editing = null;    // task id being edited
+let secMenu = null;    // section id whose actions are open
+let undoSnapshot = null;
+let serverUp = false;
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.sections)) return s; } catch {}
+  return { seq: 1, sections: [{ id: 's1', name: 'Inbox' }], tasks: [] };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+function loadQueue() { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch { return []; } }
+function saveQueue() { try { localStorage.setItem(QKEY, JSON.stringify(queue)); } catch {} renderStatus(); }
+const nid = (p) => p + (++state.seq);
+
+function todayISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function todayLabel() { return `${todayISO()} (${new Date().toLocaleDateString('en-US', { weekday: 'long' })})`; }
+function fmtDate(iso) {
+  const d = new Date(iso + 'T00:00:00'); if (isNaN(d)) return iso;
+  const diff = Math.round((d - new Date(todayISO() + 'T00:00:00')) / 86400000);
+  if (diff === 0) return 'Today'; if (diff === 1) return 'Tomorrow'; if (diff === -1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+// What Claude sees: compact, ids included, nulls dropped.
+function compactState() {
+  return {
+    sections: state.sections.map((s) => ({ id: s.id, name: s.name })),
+    tasks: state.tasks.map((t) => {
+      const o = { id: t.id, section: t.sectionId, title: t.title, done: t.done };
+      if (t.due) o.due = t.due; if (t.notes) o.notes = t.notes; return o;
+    }),
+  };
+}
+
+// ---------- applying edits ----------
+function findSection(ref) {
+  if (ref == null || ref === '') return state.sections[0];
+  const r = String(ref);
+  return state.sections.find((s) => s.id === r) || state.sections.find((s) => s.name.toLowerCase() === r.toLowerCase());
+}
+function sectionFor(ref) {
+  let s = findSection(ref);
+  if (!s) { s = { id: nid('s'), name: String(ref || 'Inbox') }; state.sections.push(s); }
+  return s;
+}
+function applyOps(ops) {
+  for (const o of ops || []) {
+    switch (o.op) {
+      case 'add_section':
+        if (o.name && !findSection(o.name)) state.sections.push({ id: nid('s'), name: String(o.name) });
+        break;
+      case 'rename_section': { const s = findSection(o.section); if (s && o.name) s.name = String(o.name); break; }
+      case 'delete_section': {
+        const s = findSection(o.section);
+        if (s) { state.sections = state.sections.filter((x) => x !== s); state.tasks = state.tasks.filter((t) => t.sectionId !== s.id); }
+        break;
+      }
+      case 'add_task':
+        if (o.title) state.tasks.push({ id: nid('t'), sectionId: sectionFor(o.section).id, title: String(o.title), done: false, due: o.due || null, notes: o.notes || null });
+        break;
+      case 'update_task': {
+        const t = state.tasks.find((x) => x.id === o.id); if (!t) break;
+        if ('title' in o && o.title) t.title = String(o.title);
+        if ('due' in o) t.due = o.due || null;
+        if ('notes' in o) t.notes = o.notes || null;
+        if ('done' in o) t.done = !!o.done;
+        if (o.section) t.sectionId = sectionFor(o.section).id;
+        break;
+      }
+      case 'delete_task': state.tasks = state.tasks.filter((x) => x.id !== o.id); break;
+    }
+  }
+}
+// Every change goes through here so it can be undone.
+function commit(fn, message) {
+  const snap = JSON.stringify(state);
+  fn(); save(); render();
+  if (message) { undoSnapshot = snap; toast(message, true); }
+}
+
+// ---------- rendering ----------
+function sortTasks(a, b) {
+  if (a.done !== b.done) return a.done ? 1 : -1;
+  if ((a.due || '9') !== (b.due || '9')) return (a.due || '9') < (b.due || '9') ? -1 : 1;
+  return 0;
+}
+function taskHtml(t) {
+  const ed = editing === t.id;
+  const due = t.due ? `<span class="${!t.done && t.due < todayISO() ? 'overdue' : ''}">${esc(fmtDate(t.due))}</span>` : '';
+  const meta = [due, t.notes && !ed ? esc(t.notes) : ''].filter(Boolean).join(' · ');
+  return `<div class="task${t.done ? ' done' : ''}">
+    <input type="checkbox" data-act="toggle" data-id="${t.id}" ${t.done ? 'checked' : ''}>
+    <div class="body">
+      <div class="title" data-act="edit" data-id="${t.id}">${esc(t.title)}</div>
+      ${meta ? `<div class="meta">${meta}</div>` : ''}
+      ${ed ? editorHtml(t) : ''}
+    </div></div>`;
+}
+function editorHtml(t) {
+  return `<div class="editor">
+    <input id="eTitle" value="${esc(t.title)}">
+    <div class="row">
+      <input id="eDue" type="date" value="${esc(t.due || '')}">
+      <select id="eSec">${state.sections.map((s) => `<option value="${s.id}" ${s.id === t.sectionId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+    </div>
+    <textarea id="eNotes" rows="2" placeholder="Notes">${esc(t.notes || '')}</textarea>
+    <div class="row">
+      <button class="btn" data-act="save" data-id="${t.id}">Save</button>
+      <button class="btn ghost" data-act="cancel">Cancel</button>
+      <span style="flex:1"></span>
+      <button class="btn danger" data-act="delete" data-id="${t.id}">Delete</button>
+    </div></div>`;
+}
+function render() {
+  const sections = state.sections.map((s) => {
+    const ts = state.tasks.filter((t) => t.sectionId === s.id).sort(sortTasks);
+    const open = ts.filter((t) => !t.done).length;
+    const actions = secMenu === s.id ? `<div class="sec-actions">
+        <button class="btn ghost" data-act="sec-rename" data-id="${s.id}">Rename</button>
+        <button class="btn ghost" data-act="sec-clear" data-id="${s.id}">Clear done</button>
+        <button class="btn danger" data-act="sec-delete" data-id="${s.id}">Delete</button></div>` : '';
+    return `<section>
+      <div class="sec-head"><span class="name">${esc(s.name)}<span class="count">${open}</span></span>
+        <button class="icon-btn" data-act="sec-menu" data-id="${s.id}">⋯</button></div>
+      ${actions}
+      ${ts.map(taskHtml).join('')}
+      <div class="add"><input data-add="${s.id}" placeholder="+ Add task" enterkeyhint="done"></div>
+    </section>`;
+  }).join('');
+  $('#list').innerHTML = (sections || '<p class="empty">No sections yet.</p>') +
+    '<button class="new-section" data-act="new-section">+ New section</button>';
+  if (editing) { const el = $('#eTitle'); if (el) el.focus(); }
+}
+function renderStatus() {
+  const online = serverUp && navigator.onLine;
+  $('#dot').className = 'dot ' + (online ? 'on' : 'off');
+  const q = queue.length ? ` · ${queue.length} queued` : '';
+  const down = !NATIVE ? 'Server off' : nativeStatus === 'no_termux' ? 'No Termux' : 'Tap to allow Termux';
+  $('#statusText').textContent = (online ? 'Claude' : serverUp ? 'Offline' : down) + q;
+}
+
+let toastTimer;
+function toast(msg, withUndo = false) {
+  $('#toastMsg').textContent = msg;
+  $('#toastAction').hidden = !withUndo;
+  $('#toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').classList.remove('show'), withUndo ? 7000 : 4500);
+}
+$('#toastAction').onclick = () => {
+  if (!undoSnapshot) return;
+  state = JSON.parse(undoSnapshot); undoSnapshot = null; save(); render();
+  $('#toast').classList.remove('show');
+};
+
+// ---------- manual editing ----------
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const id = el.dataset.id;
+  const task = () => state.tasks.find((t) => t.id === id);
+  const sec = () => state.sections.find((s) => s.id === id);
+  switch (el.dataset.act) {
+    case 'toggle': { const t = task(); if (t) commit(() => { t.done = el.checked; }); break; }
+    case 'edit': editing = editing === id ? null : id; render(); break;
+    case 'cancel': editing = null; render(); break;
+    case 'save': {
+      const t = task(); if (!t) break;
+      const title = $('#eTitle').value.trim();
+      commit(() => {
+        if (title) t.title = title;
+        t.due = $('#eDue').value || null;
+        t.notes = $('#eNotes').value.trim() || null;
+        t.sectionId = $('#eSec').value;
+        editing = null;
+      });
+      break;
+    }
+    case 'delete': { const t = task(); editing = null; commit(() => { state.tasks = state.tasks.filter((x) => x.id !== id); }, `Deleted “${t ? t.title : ''}”`); break; }
+    case 'sec-menu': secMenu = secMenu === id ? null : id; render(); break;
+    case 'sec-rename': {
+      const s = sec(); const name = s && prompt('Section name', s.name);
+      if (name && name.trim()) commit(() => { s.name = name.trim(); secMenu = null; });
+      break;
+    }
+    case 'sec-clear': commit(() => { state.tasks = state.tasks.filter((t) => !(t.sectionId === id && t.done)); secMenu = null; }, 'Cleared done tasks'); break;
+    case 'sec-delete': { const s = sec(); secMenu = null; commit(() => { state.sections = state.sections.filter((x) => x.id !== id); state.tasks = state.tasks.filter((t) => t.sectionId !== id); }, `Deleted section “${s ? s.name : ''}”`); break; }
+    case 'new-section': {
+      const name = prompt('New section name');
+      if (name && name.trim()) commit(() => { state.sections.push({ id: nid('s'), name: name.trim() }); });
+      break;
+    }
+  }
+});
+document.addEventListener('keydown', (e) => {
+  const el = e.target;
+  if (e.key === 'Enter' && el.dataset && el.dataset.add) {
+    const title = el.value.trim(); if (!title) return;
+    const sid = el.dataset.add;
+    commit(() => { state.tasks.push({ id: nid('t'), sectionId: sid, title, done: false, due: null, notes: null }); });
+    const again = document.querySelector(`[data-add="${sid}"]`); if (again) again.focus();
+  }
+});
+
+// ---------- Claude commands ----------
+// Inside the Android app, window.Android asks Termux to run `claude -p` directly.
+// In a browser, commands go to server.js instead.
+const NATIVE = !!window.Android;
+const MODEL = 'haiku';
+let nativeStatus = 'ok';
+const fail = (msg, retryable) => Object.assign(new Error(msg), { retryable });
+
+function buildPrompt(text, st, today) {
+  return `You are the command parser of a personal task manager. Turn the user's instruction into edit operations on their task list.
+
+Today is ${today}.
+
+Current state (JSON):
+${JSON.stringify(st)}
+
+Instruction:
+"""${text}"""
+
+Reply with ONLY one JSON object, no prose and no code fences:
+{"reply": "<short confirmation or answer, in the language of the instruction>", "ops": [ ... ]}
+
+Allowed ops:
+{"op":"add_section","name":"..."}
+{"op":"rename_section","section":"<section id>","name":"..."}
+{"op":"delete_section","section":"<section id>"}            (also deletes its tasks)
+{"op":"add_task","section":"<section id or name>","title":"...","due":"YYYY-MM-DD" or null,"notes":"..." or null}
+{"op":"update_task","id":"<task id>", plus any of "title","due","notes","done" (true/false),"section" (id or name)}
+{"op":"delete_task","id":"<task id>"}
+
+Rules:
+- Refer to existing sections and tasks by their id.
+- A section name that does not exist yet in add_task/update_task creates that section.
+- Resolve relative dates ("tomorrow", "next Friday") against today.
+- Keep task titles short; put extra detail in notes.
+- If the instruction is a question about the tasks, answer it in "reply" with "ops": [].
+- If the instruction is ambiguous, change nothing ("ops": []) and ask a short question in "reply".`;
+}
+function extractJson(text) {
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a === -1 || b <= a) throw fail('Claude did not return JSON', false);
+  let obj; try { obj = JSON.parse(text.slice(a, b + 1)); } catch { throw fail('Claude returned invalid JSON', false); }
+  return { reply: typeof obj.reply === 'string' ? obj.reply : '', ops: Array.isArray(obj.ops) ? obj.ops : [] };
+}
+function parseTermuxResult(r) {
+  if (r.error) throw fail(r.error, false);
+  if (r.err !== undefined && r.err !== -1) throw fail(r.errmsg || 'Termux refused the command', false);
+  if (r.exitCode === 127) throw fail('claude not found in Termux. Install Claude Code there first.', false);
+  let env; try { env = JSON.parse(r.stdout); }
+  catch { throw fail((r.stderr || r.stdout || 'claude failed').trim().slice(0, 200), true); }
+  if (env.is_error || r.exitCode !== 0) throw fail(String(env.result || r.stderr || 'claude failed').slice(0, 200), true);
+  return extractJson(String(env.result || ''));
+}
+const pendingNative = {};
+window.__claudeResult = (id, r) => { const done = pendingNative[id]; if (done) { delete pendingNative[id]; done(r); } };
+function callClaudeNative(text) {
+  return new Promise((resolve, reject) => {
+    const id = 'r' + Date.now() + Math.random().toString(36).slice(2, 6);
+    const timer = setTimeout(() => { delete pendingNative[id]; reject(fail('Claude timed out', true)); }, 150000);
+    pendingNative[id] = (r) => { clearTimeout(timer); try { resolve(parseTermuxResult(r)); } catch (e) { reject(e); } };
+    window.Android.runClaude(id, buildPrompt(text, compactState(), todayLabel()), MODEL);
+  });
+}
+
+async function callClaude(text) {
+  if (NATIVE) return callClaudeNative(text);
+  const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 120000);
+  let res;
+  try {
+    res = await fetch('/api/command', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, state: compactState(), today: todayLabel() }), signal: ctrl.signal,
+    });
+  } catch { throw Object.assign(new Error('Server unreachable'), { retryable: true }); }
+  finally { clearTimeout(timer); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { retryable: !!data.retryable });
+  return data;
+}
+async function runCommand(text) {
+  if (!navigator.onLine) { queueCommand(text); return; }
+  $('#cmd').classList.add('busy');
+  try {
+    const r = await callClaude(text);
+    serverUp = true;
+    if (r.ops && r.ops.length) commit(() => applyOps(r.ops), r.reply || 'Done');
+    else toast(r.reply || 'Nothing to change');
+  } catch (e) {
+    if (e.retryable) queueCommand(text); else toast('Error: ' + e.message);
+  } finally { $('#cmd').classList.remove('busy'); renderStatus(); }
+}
+function queueCommand(text) {
+  queue.push({ text, at: Date.now() }); saveQueue();
+  toast('Claude unreachable, so the command is queued. It will run once you are back online.');
+}
+let flushing = false;
+async function flushQueue() {
+  if (flushing || !queue.length || !navigator.onLine) return;
+  flushing = true;
+  try {
+    while (queue.length) {
+      const item = queue[0];
+      let r;
+      try { r = await callClaude(item.text); }
+      catch (e) { if (e.retryable) break; queue.shift(); saveQueue(); toast(`Queued command failed: “${item.text}”`); continue; }
+      applyOps(r.ops); queue.shift(); save(); saveQueue(); render();
+      toast(`From queue: ${r.reply || item.text}`);
+    }
+  } finally { flushing = false; renderStatus(); }
+}
+
+$('#cmdForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('#cmdInput').value.trim(); if (!text) return;
+  $('#cmdInput').value = '';
+  runCommand(text);
+});
+
+// ---------- voice ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let lang = localStorage.getItem(LKEY) || 'fr-FR';
+let rec = null;
+function renderLang() { $('#langBtn').textContent = lang.startsWith('fr') ? 'FR' : 'EN'; }
+$('#langBtn').onclick = () => { lang = lang.startsWith('fr') ? 'en-US' : 'fr-FR'; localStorage.setItem(LKEY, lang); renderLang(); };
+window.__voiceResult = (text, err) => {
+  if (text && text.trim()) runCommand(text.trim()); else if (err) toast(err);
+};
+$('#micBtn').onclick = () => {
+  if (NATIVE) { window.Android.startVoice(lang); return; }
+  if (!SR) { toast('Voice input is not supported in this browser. Use the keyboard mic instead.'); return; }
+  if (rec) { rec.stop(); return; }
+  let finalText = '';
+  rec = new SR(); rec.lang = lang; rec.interimResults = true;
+  rec.onresult = (ev) => {
+    let txt = ''; for (const r of ev.results) txt += r[0].transcript;
+    $('#cmdInput').value = txt;
+    if (ev.results[ev.results.length - 1].isFinal) finalText = txt;
+  };
+  rec.onerror = (ev) => toast('Mic: ' + ev.error);
+  rec.onend = () => {
+    rec = null; $('#micBtn').classList.remove('rec');
+    if (finalText.trim()) { $('#cmdInput').value = ''; runCommand(finalText.trim()); }
+  };
+  rec.start(); $('#micBtn').classList.add('rec');
+};
+
+// ---------- export / import ----------
+$('#exportBtn').onclick = () => {
+  if (NATIVE) { window.Android.saveFile(`my-tasks-${todayISO()}.json`, JSON.stringify(state, null, 2)); return; }
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `my-tasks-${todayISO()}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const s = JSON.parse(await f.text());
+    if (!Array.isArray(s.sections) || !Array.isArray(s.tasks)) throw new Error('not a My Tasks export');
+    commit(() => { state = s; }, 'Imported');
+  } catch (err) { toast('Import failed: ' + err.message); }
+  e.target.value = '';
+};
+
+// ---------- health ----------
+async function checkHealth() {
+  if (NATIVE) { nativeStatus = window.Android.status(); serverUp = nativeStatus === 'ok'; }
+  else { try { const r = await fetch('/api/health', { cache: 'no-store' }); serverUp = r.ok; } catch { serverUp = false; } }
+  renderStatus();
+  if (serverUp) flushQueue();
+}
+window.addEventListener('online', checkHealth);
+window.addEventListener('offline', renderStatus);
+setInterval(checkHealth, 30000);
+
+window.checkHealth = checkHealth;
+$('#status').onclick = () => { if (NATIVE && nativeStatus === 'no_permission') window.Android.requestPermission(); };
+if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+renderLang(); render(); checkHealth();
+</script>
+</body>
+</html>
