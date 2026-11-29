@@ -3,84 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111318">
+<meta name="theme-color" content="#0b4f8a">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg">
 <title>My Tasks</title>
 <style>
-:root{--bg:#f6f6f4;--card:#fff;--fg:#1b1c1f;--muted:#6b6f76;--line:#e4e4e0;--accent:#3b5bdb;--danger:#c92a2a;--ok:#2f9e44;--warn:#e8590c}
-@media (prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1d24;--fg:#e9eaee;--muted:#9096a1;--line:#2a2e37;--accent:#7b93ff;--danger:#ff6b6b;--ok:#51cf66;--warn:#ffa94d}}
-*{box-sizing:border-box}
-body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding-bottom:calc(100px + env(safe-area-inset-bottom))}
-header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;padding:12px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
-h1{font-size:20px;margin:0;flex:1}
-.status{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-right:4px}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.dot.on{background:var(--ok)}.dot.off{background:var(--warn)}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-.icon-btn{padding:6px 8px;border-radius:8px;color:var(--muted);font-size:14px}
-main{padding:4px 12px;max-width:720px;margin:0 auto}
-section{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden}
-.sec-head{display:flex;align-items:center;padding:10px 12px;font-weight:600;gap:8px}
-.sec-head .name{flex:1}
-.count{font-size:12px;color:var(--muted);font-weight:400;margin-left:4px}
-.sec-actions{display:flex;gap:8px;padding:0 12px 10px}
-.task{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
-.task input[type=checkbox]{width:20px;height:20px;margin:2px 0 0;accent-color:var(--accent);flex:none}
-.task .body{flex:1;min-width:0}
-.task .title{overflow-wrap:anywhere;cursor:text}
-.task.done .title{text-decoration:line-through;color:var(--muted)}
-.meta{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
-.overdue{color:var(--danger)}
-.editor{display:grid;gap:8px;margin-top:8px}
-.editor input,.editor textarea,.editor select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
-.row{display:flex;gap:8px;align-items:center}
-.btn{padding:8px 12px;border-radius:8px;background:var(--accent);color:#fff;font-size:14px}
-.btn.ghost{background:none;color:var(--fg);border:1px solid var(--line)}
-.btn.danger{background:none;color:var(--danger);border:1px solid var(--line)}
-.add{padding:6px 12px;border-top:1px solid var(--line)}
-.add input{font:inherit;color:inherit;background:none;border:0;padding:6px 0;width:100%;outline:none}
-.new-section{width:100%;padding:12px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);margin:12px 0}
-.empty{color:var(--muted);text-align:center;padding:32px 16px}
-.cmd{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
-.cmd form{display:flex;gap:8px;max-width:720px;margin:0 auto}
-.cmd input{flex:1;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 14px;min-width:0;outline:none}
-.round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);flex:none}
+/* Same look as the "My Tasks" artifact: Literata, prussian band, carmine for late. */
+@font-face{font-family:Literata;font-style:normal;font-weight:200 900;font-display:swap;src:url(fonts/literata-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Literata;font-style:normal;font-weight:200 900;font-display:swap;src:url(fonts/literata-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{--bg:#fff;--ink:#10131a;--mute:#5b6270;--line:#e4e7ec;--soft:#f2f5f9;--band:#0b4f8a;--pr:#0b4f8a;--red:#c1121f;--ok:#2e8b3e;--warn:#e8730c}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1217;--ink:#e8ebf0;--mute:#9aa3b2;--line:#242a34;--soft:#171c25;--band:#102f52;--pr:#8fb8e6;--red:#ff7a82;--ok:#7fd48c;--warn:#ffb067}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto}
+.band{background:var(--band);color:#fff;padding:18px max(16px,4vw) 16px}
+.top{display:flex;align-items:center;gap:4px}
+h1{font-size:34px;line-height:1.05;letter-spacing:-.02em;font-weight:600;margin:0;flex:1}
+.icon-btn{min-width:40px;height:40px;border-radius:9px;color:#d4e3f3;font-size:15px;padding:0 8px}
+.sub{margin:4px 0 14px;color:#d4e3f3;font-size:15px;display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:#9aa3b2;flex:none}
+.dot.on{background:#7fd48c}.dot.off{background:#ffb067}
+.cap{transition:opacity .2s}
+.cap form{display:flex;gap:8px;align-items:flex-end;background:#fff;border-radius:12px;padding:6px;box-shadow:0 1px 0 rgba(0,0,0,.15)}
+.cap textarea{flex:1;border:0;background:transparent;color:#10131a;font-size:16px;line-height:1.35;padding:11px 8px;outline:none;resize:none;max-height:40vh;overflow-y:auto}
+.cap textarea::placeholder{color:#6b7280}
+.round{flex:none;width:44px;height:44px;border-radius:9px;display:grid;place-items:center;background:#e8eff7;color:#0b4f8a}
 .round svg{width:20px;height:20px}
-.round.primary{background:var(--accent);color:#fff;border:0}
-.round.rec{background:var(--danger);color:#fff;border:0}
-.cmd.busy form{opacity:.55;pointer-events:none}
-.toast{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:4;max-width:696px;margin:0 auto;background:var(--fg);color:var(--bg);border-radius:12px;padding:12px 14px;display:none;gap:12px;align-items:center;font-size:15px}
+.round.primary{background:#0b4f8a;color:#fff}
+.round.rec{background:#c1121f;color:#fff;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(193,18,31,.25)}}
+@media(prefers-reduced-motion:reduce){.round.rec{animation:none}}
+.cap.listening form{box-shadow:0 0 0 2px #ff7a82}
+.cap.busy form{opacity:.55;pointer-events:none}
+.hint{font-size:13px;color:#c5d8ee;margin:8px 2px 0;min-height:1.2em}
+main{padding:4px max(16px,4vw) 40px}
+.sech{display:flex;align-items:center;justify-content:space-between;width:100%;padding:18px 0 6px;border-bottom:2px solid var(--ink);text-align:left}
+.sech span{font-weight:600;font-size:20px;letter-spacing:-.01em;overflow-wrap:anywhere}
+.sech small{color:var(--mute);font-size:14px;flex:none;margin-left:12px}
+.sec-actions{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.task{display:grid;grid-template-columns:44px minmax(0,1fr);border-bottom:1px solid var(--line)}
+.chk{width:44px;height:48px;display:grid;place-items:center}
+.chk span{width:22px;height:22px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center}
+.task.done .chk span{background:var(--pr);border-color:var(--pr)}
+.task.done .chk span::after{content:"";width:6px;height:11px;border:solid var(--bg);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.body{padding:11px 4px 11px 2px}
+.title{display:block;font-size:17px;line-height:1.35;overflow-wrap:anywhere;cursor:text}
+.task.done .title{color:var(--mute);text-decoration:line-through}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:13px;color:var(--mute);margin-top:2px;overflow-wrap:anywhere}
+.due.now{color:var(--pr);font-weight:500}
+.overdue{color:var(--red);font-weight:500}
+.editor{grid-column:1/-1;background:var(--soft);border-radius:10px;padding:12px;margin:0 0 12px;display:grid;gap:10px}
+.editor input,.editor textarea,.editor select{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.editor textarea{resize:vertical}
+.row{display:flex;gap:8px;align-items:center}
+.btn{min-height:44px;padding:0 14px;border-radius:8px;background:var(--pr);color:var(--bg);font-size:15px}
+.btn.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--bg);color:var(--red);border:1px solid color-mix(in srgb,var(--red) 40%,var(--line))}
+.add{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;border-bottom:1px dashed var(--line)}
+.add:focus-within{border-bottom:1px solid var(--pr)}
+.plus{display:grid;place-items:center;color:var(--pr);font-size:22px;line-height:1}
+.add input{border:0;background:transparent;color:var(--ink);font-size:16px;min-height:44px;padding:8px 2px;outline:none;width:100%}
+.add input::placeholder{color:var(--mute)}
+.new-section{width:100%;min-height:44px;text-align:left;color:var(--mute);padding:14px 0;margin-top:28px;border-top:1px solid var(--line);font-size:15px}
+.empty{color:var(--mute);text-align:center;padding:24px 0}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .toast.show{display:flex}
-.toast .msg{flex:1;overflow-wrap:anywhere}
-.toast button{color:var(--bg);font-weight:600;text-decoration:underline}
+.toast .msg{overflow-wrap:anywhere}
+.toast button{min-height:40px;border-radius:8px;padding:0 12px;background:color-mix(in srgb,var(--bg) 18%,transparent);color:var(--bg);font-weight:600}
 </style>
 </head>
 <body>
-<header>
-  <h1>My Tasks</h1>
-  <span class="status" id="status"><span class="dot" id="dot"></span><span id="statusText">…</span></span>
-  <button class="icon-btn" id="langBtn" title="Voice language">FR</button>
-  <button class="icon-btn" id="exportBtn" title="Export JSON">⇩</button>
-  <button class="icon-btn" id="importBtn" title="Import JSON">⇧</button>
-  <input type="file" id="importFile" accept="application/json" hidden>
-</header>
-
-<main id="list"></main>
-
-<div class="toast" id="toast"><span class="msg" id="toastMsg"></span><button id="toastAction" hidden>Undo</button></div>
-
-<div class="cmd" id="cmd">
+<header class="band"><div class="wrap">
+  <div class="top">
+    <h1>My Tasks</h1>
+    <button class="icon-btn" id="langBtn" title="Voice language">FR</button>
+    <button class="icon-btn" id="exportBtn" title="Export JSON">⇩</button>
+    <button class="icon-btn" id="importBtn" title="Import JSON">⇧</button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </div>
+  <p class="sub" id="status"><span class="dot" id="dot"></span><span id="statusText">…</span></p>
+  <div class="cap" id="cmd">
   <form id="cmdForm" autocomplete="off">
-    <input id="cmdInput" placeholder="Tell Claude… e.g. “add buy milk to Courses for tomorrow”" enterkeyhint="send">
+    <textarea id="cmdInput" rows="1" placeholder="Tell Claude… e.g. “add buy milk to Personal for tomorrow”" enterkeyhint="send"></textarea>
     <button type="button" class="round" id="micBtn" title="Speak">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
     </button>
-    <button type="submit" class="round primary" title="Send">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    <button type="submit" class="round primary" title="Send to Claude">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9zM18.5 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>
     </button>
   </form>
-</div>
+  </div>
+  <p class="hint" id="hint">Tap the mic and talk, pauses are fine. Tap it again to stop, fix the text, then send.</p>
+</div></header>
+
+<main><div class="wrap" id="list"></div></main>
+
+<div class="toast" id="toast"><span class="msg" id="toastMsg"></span><button id="toastAction" hidden>Undo</button></div>
+
+
 
 <script>
 const KEY = 'mytasks.state.v1', QKEY = 'mytasks.queue.v1', LKEY = 'mytasks.lang';
@@ -110,7 +133,7 @@ function fmtDate(iso) {
   const d = new Date(iso + 'T00:00:00'); if (isNaN(d)) return iso;
   const diff = Math.round((d - new Date(todayISO() + 'T00:00:00')) / 86400000);
   if (diff === 0) return 'Today'; if (diff === 1) return 'Tomorrow'; if (diff === -1) return 'Yesterday';
-  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return diff > 1 && diff < 7 ? d.toLocaleDateString('en-GB', { weekday: 'long' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 // What Claude sees: compact, ids included, nulls dropped.
@@ -178,15 +201,16 @@ function sortTasks(a, b) {
 }
 function taskHtml(t) {
   const ed = editing === t.id;
-  const due = t.due ? `<span class="${!t.done && t.due < todayISO() ? 'overdue' : ''}">${esc(fmtDate(t.due))}</span>` : '';
-  const meta = [due, t.notes && !ed ? esc(t.notes) : ''].filter(Boolean).join(' · ');
+  const late = !t.done && t.due && t.due < todayISO();
+  const due = t.due ? `<span class="due ${late ? 'overdue' : t.due === todayISO() ? 'now' : ''}">${late ? 'Overdue · ' : ''}${esc(fmtDate(t.due))}</span>` : '';
+  const notes = t.notes && !ed ? `<span>${esc(t.notes)}</span>` : '';
   return `<div class="task${t.done ? ' done' : ''}">
-    <input type="checkbox" data-act="toggle" data-id="${t.id}" ${t.done ? 'checked' : ''}>
-    <div class="body">
-      <div class="title" data-act="edit" data-id="${t.id}">${esc(t.title)}</div>
-      ${meta ? `<div class="meta">${meta}</div>` : ''}
-      ${ed ? editorHtml(t) : ''}
-    </div></div>`;
+    <button class="chk" data-act="toggle" data-id="${t.id}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}"><span></span></button>
+    <div class="body" data-act="edit" data-id="${t.id}">
+      <span class="title">${esc(t.title)}</span>
+      ${due || notes ? `<div class="meta">${due}${notes}</div>` : ''}
+    </div>
+    ${ed ? editorHtml(t) : ''}</div>`;
 }
 function editorHtml(t) {
   return `<div class="editor">
@@ -212,11 +236,10 @@ function render() {
         <button class="btn ghost" data-act="sec-clear" data-id="${s.id}">Clear done</button>
         <button class="btn danger" data-act="sec-delete" data-id="${s.id}">Delete</button></div>` : '';
     return `<section>
-      <div class="sec-head"><span class="name">${esc(s.name)}<span class="count">${open}</span></span>
-        <button class="icon-btn" data-act="sec-menu" data-id="${s.id}">⋯</button></div>
+      <button class="sech" data-act="sec-menu" data-id="${s.id}"><span>${esc(s.name)}</span><small>${open} open ${secMenu === s.id ? '▴' : '⋯'}</small></button>
       ${actions}
       ${ts.map(taskHtml).join('')}
-      <div class="add"><input data-add="${s.id}" placeholder="+ Add task" enterkeyhint="done"></div>
+      <label class="add"><span class="plus" aria-hidden="true">+</span><input data-add="${s.id}" placeholder="Add a task to ${esc(s.name)}" enterkeyhint="done"></label>
     </section>`;
   }).join('');
   $('#list').innerHTML = (sections || '<p class="empty">No sections yet.</p>') +
@@ -252,7 +275,7 @@ document.addEventListener('click', (e) => {
   const task = () => state.tasks.find((t) => t.id === id);
   const sec = () => state.sections.find((s) => s.id === id);
   switch (el.dataset.act) {
-    case 'toggle': { const t = task(); if (t) commit(() => { t.done = el.checked; }); break; }
+    case 'toggle': { const t = task(); if (t) commit(() => { t.done = !t.done; }); break; }
     case 'edit': editing = editing === id ? null : id; render(); break;
     case 'cancel': editing = null; render(); break;
     case 'save': {
@@ -404,10 +427,18 @@ async function flushQueue() {
   } finally { flushing = false; renderStatus(); }
 }
 
+function growInput() { const el = $('#cmdInput'); el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+function setInput(v) { $('#cmdInput').value = v; growInput(); }
+$('#cmdInput').addEventListener('input', growInput);
+// Enter sends (like before); Shift+Enter adds a new line.
+$('#cmdInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#cmdForm').requestSubmit(); }
+});
 $('#cmdForm').addEventListener('submit', (e) => {
   e.preventDefault();
+  stopVoice();
   const text = $('#cmdInput').value.trim(); if (!text) return;
-  $('#cmdInput').value = '';
+  setInput('');
   runCommand(text);
 });
 
@@ -417,27 +448,48 @@ let lang = localStorage.getItem(LKEY) || 'fr-FR';
 let rec = null;
 function renderLang() { $('#langBtn').textContent = lang.startsWith('fr') ? 'FR' : 'EN'; }
 $('#langBtn').onclick = () => { lang = lang.startsWith('fr') ? 'en-US' : 'fr-FR'; localStorage.setItem(LKEY, lang); renderLang(); };
-window.__voiceResult = (text, err) => {
-  if (text && text.trim()) runCommand(text.trim()); else if (err) toast(err);
-};
-$('#micBtn').onclick = () => {
+// Voice never sends by itself: it keeps listening through pauses until you tap
+// the mic again, and writes into the box so you can fix the text before Send.
+let listening = false;
+let committed = '';   // text in the box before the segment being spoken now
+const joinText = (a, b) => (a && b) ? (/[\s\n]$/.test(a) ? a + b : a + ' ' + b) : (a || b);
+function setListening(on) {
+  listening = on;
+  $('#micBtn').classList.toggle('rec', on);
+  $('#cmd').classList.toggle('listening', on);
+  $('#micBtn').title = on ? 'Stop listening' : 'Speak';
+}
+function startVoice() {
+  committed = $('#cmdInput').value.trim();
   if (NATIVE) { window.Android.startVoice(lang); return; }
   if (!SR) { toast('Voice input is not supported in this browser. Use the keyboard mic instead.'); return; }
-  if (rec) { rec.stop(); return; }
-  let finalText = '';
-  rec = new SR(); rec.lang = lang; rec.interimResults = true;
+  rec = new SR(); rec.lang = lang; rec.interimResults = true; rec.continuous = true;
+  let seen = 0; // results already committed in this browser session
   rec.onresult = (ev) => {
-    let txt = ''; for (const r of ev.results) txt += r[0].transcript;
-    $('#cmdInput').value = txt;
-    if (ev.results[ev.results.length - 1].isFinal) finalText = txt;
+    let interim = '';
+    for (let i = seen; i < ev.results.length; i++) {
+      const r = ev.results[i];
+      if (r.isFinal) { committed = joinText(committed, r[0].transcript.trim()); seen = i + 1; }
+      else interim += r[0].transcript;
+    }
+    setInput(joinText(committed, interim.trim()));
   };
-  rec.onerror = (ev) => toast('Mic: ' + ev.error);
-  rec.onend = () => {
-    rec = null; $('#micBtn').classList.remove('rec');
-    if (finalText.trim()) { $('#cmdInput').value = ''; runCommand(finalText.trim()); }
-  };
-  rec.start(); $('#micBtn').classList.add('rec');
-};
+  rec.onerror = (ev) => { if (ev.error !== 'no-speech' && ev.error !== 'aborted') toast('Mic: ' + ev.error); };
+  // The browser also ends after silence: start again until the user taps stop.
+  rec.onend = () => { if (listening) { seen = 0; try { rec.start(); } catch { stopVoice(); } } else rec = null; };
+  rec.start(); setListening(true);
+}
+function stopVoice() {
+  if (!listening) return;
+  if (NATIVE) { window.Android.stopVoice(); return; }
+  setListening(false); setInput(committed);
+  if (rec) rec.stop();
+}
+window.__voiceState = (on) => { setListening(on); if (!on) { setInput(committed); $('#cmdInput').focus(); } };
+window.__voicePartial = (text) => setInput(joinText(committed, text.trim()));
+window.__voiceFinal = (text) => { committed = joinText(committed, text.trim()); setInput(committed); };
+window.__voiceError = (err) => { setListening(false); if (err) toast(err); };
+$('#micBtn').onclick = () => { if (listening) stopVoice(); else startVoice(); };
 
 // ---------- export / import ----------
 $('#exportBtn').onclick = () => {

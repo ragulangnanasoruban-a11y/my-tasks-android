@@ -17,7 +17,12 @@ import android.graphics.Color
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
+import android.Manifest
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -41,16 +46,30 @@ class MainActivity : Activity() {
         private const val TERMUX_BASH = "/data/data/com.termux/files/usr/bin/bash"
         private const val RESULT_ACTION = "fr.ragulan.mytasks.CLAUDE_RESULT"
         private const val APP_URL = "https://appassets.androidplatform.net/assets/index.html"
-        private const val REQ_VOICE = 1
         private const val REQ_FILE = 2
         private const val REQ_EXPORT = 3
         private const val REQ_PERM = 4
+        private const val REQ_MIC = 5
+
+        // Silence lengths we ask the recognizer for. Google's recognizer may ignore
+        // them; the auto-restart below is what really keeps the mic open.
+        private const val SILENCE_COMPLETE_MS = 10_000L
+        private const val SILENCE_POSSIBLY_COMPLETE_MS = 10_000L
+        private const val MIN_LENGTH_MS = 15_000L
+        private const val RESTART_DELAY_MS = 150L
     }
 
     private lateinit var web: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingExport: String? = null
     private var nextRequestCode = 1000
+
+    // ---------- continuous voice ----------
+    private val main = Handler(Looper.getMainLooper())
+    private var recognizer: SpeechRecognizer? = null
+    private var voiceOn = false        // true from "start" until the user taps stop
+    private var voiceLang = "fr-FR"
+    private var lastPartial = ""       // last partial of the current segment
 
     /** Receives the result Termux sends back through our PendingIntent. */
     private val resultReceiver = object : BroadcastReceiver() {
@@ -158,7 +177,15 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        if (voiceOn) voiceStop() // don't keep the mic open in the background
+    }
+
     override fun onDestroy() {
+        voiceOn = false
+        recognizer?.destroy()
+        recognizer = null
         unregisterReceiver(resultReceiver)
         web.destroy()
         super.onDestroy()
@@ -227,17 +254,10 @@ class MainActivity : Activity() {
         fun runClaude(id: String, prompt: String, model: String) = runOnUiThread { startClaude(id, prompt, model) }
 
         @JavascriptInterface
-        fun startVoice(lang: String) = runOnUiThread {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            try {
-                startActivityForResult(intent, REQ_VOICE)
-            } catch (e: ActivityNotFoundException) {
-                js("window.__voiceResult(null, 'No speech recognizer on this phone')")
-            }
-        }
+        fun startVoice(lang: String) = runOnUiThread { voiceStart(lang) }
+
+        @JavascriptInterface
+        fun stopVoice() = runOnUiThread { voiceStop() }
 
         @JavascriptInterface
         fun saveFile(name: String, content: String) = runOnUiThread {
@@ -254,10 +274,6 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
-            REQ_VOICE -> {
-                val text = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-                js("window.__voiceResult(${if (text == null) "null" else JSONObject.quote(text)}, null)")
-            }
             REQ_FILE -> {
                 val uri = data?.data
                 fileCallback?.onReceiveValue(if (resultCode == Activity.RESULT_OK && uri != null) arrayOf(uri) else null)
@@ -281,7 +297,132 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_MIC) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) voiceStart(voiceLang)
+            else js("window.__voiceError('Microphone permission denied')")
+            return
+        }
         js("window.checkHealth && checkHealth()")
+    }
+
+    // ---------- continuous voice ----------
+    //
+    // Android's recognizer ends each session after a short silence. To allow long
+    // pauses, we restart it as soon as it ends, until the user taps stop. Each
+    // finished segment is sent to the page, which appends it to the input box.
+    // Nothing is sent to Claude automatically: the user edits, then taps Send.
+
+    private fun voiceStart(lang: String) {
+        voiceLang = lang
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            js("window.__voiceError('No speech recognizer on this phone')")
+            return
+        }
+        voiceOn = true
+        lastPartial = ""
+        js("window.__voiceState(true)")
+        listen()
+    }
+
+    private fun voiceStop() {
+        if (!voiceOn) return
+        voiceOn = false
+        main.removeCallbacksAndMessages(null)
+        // Keep whatever was heard last, even if the recognizer hadn't finalised it.
+        val pending = lastPartial
+        lastPartial = ""
+        recognizer?.cancel()
+        if (pending.isNotBlank()) js("window.__voiceFinal(${JSONObject.quote(pending)})")
+        js("window.__voiceState(false)")
+    }
+
+    private fun recognizerIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLang)
+        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, SILENCE_COMPLETE_MS)
+        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, SILENCE_POSSIBLY_COMPLETE_MS)
+        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, MIN_LENGTH_MS)
+        .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+
+    private fun listen() {
+        if (!voiceOn) return
+        val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also {
+            it.setRecognitionListener(listener)
+            recognizer = it
+        }
+        lastPartial = ""
+        try {
+            r.startListening(recognizerIntent())
+        } catch (e: Exception) {
+            restart(500, fresh = true)
+        }
+    }
+
+    /** Starts a new session after [delay] ms; [fresh] rebuilds the recognizer first. */
+    private fun restart(delay: Long = RESTART_DELAY_MS, fresh: Boolean = false) {
+        if (!voiceOn) return
+        main.removeCallbacksAndMessages(null)
+        main.postDelayed({
+            if (fresh) { recognizer?.destroy(); recognizer = null }
+            listen()
+        }, delay)
+    }
+
+    private fun firstResult(b: Bundle?) =
+        b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+
+    private val listener = object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) {}
+        override fun onBeginningOfSpeech() {}
+        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onBufferReceived(buffer: ByteArray?) {}
+        override fun onEndOfSpeech() {}
+        override fun onEvent(eventType: Int, params: Bundle?) {}
+
+        override fun onPartialResults(partialResults: Bundle?) {
+            if (!voiceOn) return
+            val t = firstResult(partialResults)
+            if (t.isBlank()) return
+            lastPartial = t
+            js("window.__voicePartial(${JSONObject.quote(t)})")
+        }
+
+        override fun onResults(results: Bundle?) {
+            if (!voiceOn) return
+            val t = firstResult(results).ifBlank { lastPartial }
+            lastPartial = ""
+            if (t.isNotBlank()) js("window.__voiceFinal(${JSONObject.quote(t)})")
+            restart()
+        }
+
+        override fun onError(error: Int) {
+            if (!voiceOn) return
+            when (error) {
+                // Silence or nothing understood: just keep listening.
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                    if (lastPartial.isNotBlank()) {
+                        js("window.__voiceFinal(${JSONObject.quote(lastPartial)})")
+                        lastPartial = ""
+                    }
+                    restart()
+                }
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT ->
+                    restart(400, fresh = true)
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                    voiceStop(); js("window.__voiceError('Microphone permission denied')")
+                }
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
+                    voiceStop(); js("window.__voiceError('This language is not available offline: install the voice pack or go online')")
+                }
+                else -> restart(600, fresh = true) // network/server/audio hiccup: try again
+            }
+        }
     }
 
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }

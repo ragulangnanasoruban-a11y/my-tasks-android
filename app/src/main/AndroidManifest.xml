@@ -4,6 +4,9 @@
     <!-- Lets this app ask Termux to run a command (granted by you at first launch). -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
+    <!-- Continuous voice input inside the app (no Google popup). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- Needed on Android 11+ to see that Termux is installed. -->
     <queries>
         <package android:name="com.termux" />

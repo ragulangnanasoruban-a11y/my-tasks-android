@@ -4,7 +4,7 @@ The app shows your task list. When you send a natural-language command, it asks 
 
 - Tasks are stored in the app. Manual editing works offline.
 - Offline commands wait in a queue and run once Claude is reachable again.
-- 🎤 uses Android's speech recognizer and prefers offline mode, so it works without internet if the FR/EN offline packs are installed.
+- 🎤 listens continuously (long pauses are fine) until you tap it again. The text lands in the box so you can fix it before sending; nothing is sent automatically. It uses Android's speech recognizer and prefers offline mode (install the FR/EN offline packs).
 - ⇩ / ⇧ export and import a JSON backup.
 
 ## 1. Termux (once)
