@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Artifact Hub</title>
+<style>
+@font-face{font-family:Literata;font-style:normal;font-weight:200 900;font-display:swap;src:url(fonts/literata-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Literata;font-style:normal;font-weight:200 900;font-display:swap;src:url(fonts/literata-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e8ebf0);--mute:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e4e7ec,#242a34);--soft:light-dark(#f2f5f9,#171c25);--band:light-dark(#0b4f8a,#102f52);--pr:light-dark(#0b4f8a,#8fb8e6);--red:light-dark(#c1121f,#ff7a82);--ok:light-dark(#2e8b3e,#7fd48c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.band{background:var(--band);color:#fff;padding:22px max(16px,4vw) 18px}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-size:34px;line-height:1.05;letter-spacing:-.02em;font-weight:600;margin:0}
+.sub{margin:4px 0 16px;color:#d4e3f3;font-size:15px}
+form.cap{display:flex;gap:8px;background:#fff;border-radius:12px;padding:6px;box-shadow:0 1px 0 rgba(0,0,0,.15)}
+form.cap input{flex:1;border:0;background:transparent;color:#10131a;font-size:16px;padding:8px;outline:none}
+form.cap input::placeholder{color:#6b7280}
+.ib{flex:none;height:44px;min-width:44px;padding:0 12px;border-radius:9px;border:0;background:#e8eff7;color:#0b4f8a;font-size:15px}
+.ib.go{background:#0b4f8a;color:#fff}
+.hint{font-size:13px;color:#c5d8ee;margin:8px 2px 0}
+main{padding:8px max(16px,4vw) 120px}
+ul{list-style:none;margin:0;padding:0}
+.item{border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center}
+.open{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:12px;border:0;background:none;text-align:left;padding:12px 0;width:100%}
+.av{width:48px;height:48px;border-radius:12px;background:var(--c,#0b4f8a);color:#fff;display:grid;place-items:center;font-weight:600;font-size:22px}
+.tt{display:block;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.meta{display:flex;gap:10px;font-size:13px;color:var(--mute);margin-top:2px}
+.live{color:var(--ok)}
+.more{width:48px;height:48px;border:0;background:none;color:var(--mute);font-size:22px}
+.acts{background:var(--soft);border-radius:10px;padding:12px;margin:0 0 12px;display:grid;gap:10px}
+.mrow{display:flex;gap:8px;flex-wrap:wrap}
+.mrow input{flex:1;min-width:140px;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.ghost{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.ghost.red{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,var(--line))}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.dot{width:36px;height:36px;border-radius:50%;border:0;background:var(--c);padding:0}
+.dot.on{outline:3px solid var(--ink);outline-offset:2px}
+.url{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.note{color:var(--mute);padding:24px 0;text-align:center}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.toast[hidden],.toast button[hidden]{display:none}
+.toast span{min-height:40px;display:flex;align-items:center}
+.toast button{min-height:40px;border:0;border-radius:8px;padding:0 12px;background:color-mix(in srgb,var(--bg) 18%,transparent);color:var(--bg);font-weight:600}
+</style></head><body>
+<header class="band"><div class="wrap">
+<h1>Artifacts</h1>
+<p class="sub" id="sub"></p>
+<form class="cap" id="add" autocomplete="off">
+<input id="url" inputmode="url" enterkeyhint="done" placeholder="Paste an artifact link" aria-label="Artifact link">
+<button type="button" class="ib" id="paste">Paste</button>
+<button type="submit" class="ib go">Add</button>
+</form>
+<p class="hint">Or share a claude.ai link to this app. Each page stays open in the background, so you come back to it where you left it.</p>
+</div></header>
+<main><div class="wrap"><ul id="list"></ul></div></main>
+<div class="toast" id="toast" hidden role="status"><span id="tmsg"></span><button id="tundo" hidden>Undo</button></div>
+<script>
+// In a desktop browser (no app bridge), a stand-in keeps the list in localStorage for previews.
+const H = window.Hub || (() => {
+  const get = () => { try { return JSON.parse(localStorage.getItem('hub')) || [{ id: 'a1', title: 'My Tasks', url: 'https://claude.ai/artifact/BnC149DWbyxbRNEYTjB3DH', custom: true }]; } catch (e) { return []; } };
+  const put = (a) => localStorage.setItem('hub', JSON.stringify(a));
+  const re = /https:\/\/(?:[a-z0-9-]+\.)*claude\.ai\/[^\s"'<>]+/i;
+  return {
+    list: () => JSON.stringify(get()),
+    add: (t, title) => { const m = t.match(re); if (!m) return ''; const a = get(); const f = a.find((x) => x.url === m[0]); if (f) return f.id; const id = 'a' + Date.now().toString(36); a.push({ id, url: m[0], title: title || 'Untitled artifact', custom: !!title }); put(a); return id; },
+    open: (id) => toast('Would open ' + id), rename: (id, t) => { const a = get(); const o = a.find((x) => x.id === id); if (o) { o.title = t; o.custom = true; } put(a); },
+    setColor: (id, c) => { const a = get(); const o = a.find((x) => x.id === id); if (o) o.color = c; put(a); },
+    move: (id, to) => { const a = get(); const i = a.findIndex((x) => x.id === id); const [o] = a.splice(i, 1); a.splice(to, 0, o); put(a); },
+    remove: (id) => { put(get().filter((x) => x.id !== id)); refresh(); }, restore: (j, i) => { const a = get(); a.splice(i, 0, JSON.parse(j)); put(a); },
+    reload() {}, close() {}, pin: () => toast('Would add to home screen'), clipboard: () => '',
+  };
+})();
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COLORS = { blue: '#0b4f8a', red: '#c1121f', orange: '#e8730c', yellow: '#c99a00', green: '#2e8b3e', teal: '#0e8a8a', purple: '#7b3fc4', pink: '#d0367f' };
+let items = [], openMenu = null, rmArm = null;
+
+let tt = null, undoFn = null;
+function toast(msg, undo) { $('#tmsg').textContent = msg; undoFn = undo || null; $('#tundo').hidden = !undo; $('#toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => { $('#toast').hidden = true; undoFn = null; }, undo ? 7000 : 4000); }
+$('#tundo').onclick = () => { const f = undoFn; $('#toast').hidden = true; undoFn = null; if (f) f(); };
+
+const shortUrl = (u) => u.replace(/^https:\/\//, '').replace(/^claude\.ai\/(public\/)?artifacts?\//, '').slice(0, 40);
+function refresh() {
+  try { items = JSON.parse(H.list()); } catch (e) { items = []; }
+  const live = items.filter((x) => x.live).length;
+  $('#sub').textContent = items.length ? `${items.length} page${items.length > 1 ? 's' : ''}${live ? ` · ${live} open in the background` : ''}` : 'No pages yet';
+  if (!items.length) { $('#list').innerHTML = '<p class="note">Paste or share a claude.ai artifact link to add your first page.</p>'; return; }
+  $('#list').innerHTML = items.map((x, i) => {
+    const c = COLORS[x.color] || COLORS.blue, menu = openMenu === x.id;
+    return `<li class="item" data-id="${esc(x.id)}">
+<div class="row"><button class="open" data-act="open"><span class="av" style="--c:${c}">${esc((x.title || '?').trim().charAt(0).toUpperCase())}</span>
+<span><span class="tt">${esc(x.title)}</span><span class="meta">${x.live ? '<span class="live">● Open</span>' : ''}<span>${esc(shortUrl(x.url || ''))}</span></span></span></button>
+<button class="more" data-act="menu" aria-label="Options for ${esc(x.title)}" aria-expanded="${menu}">⋯</button></div>
+${menu ? `<div class="acts">
+<div class="mrow"><input id="nm" value="${esc(x.title)}" aria-label="Name"><button class="ghost" data-act="rename">Rename</button></div>
+<div class="sw" role="group" aria-label="Colour">${Object.entries(COLORS).map(([k, v]) => `<button class="dot${(x.color || 'blue') === k ? ' on' : ''}" style="--c:${v}" data-act="color" data-c="${k}" aria-label="${k}"></button>`).join('')}</div>
+<div class="mrow"><button class="ghost" data-act="pin">Add to home screen</button>${x.live ? '<button class="ghost" data-act="reload">Reload</button><button class="ghost" data-act="close">Close page</button>' : ''}</div>
+<div class="mrow"><button class="ghost" data-act="up"${i === 0 ? ' disabled' : ''}>Move up</button><button class="ghost" data-act="down"${i === items.length - 1 ? ' disabled' : ''}>Move down</button><button class="ghost red" data-act="rm">${rmArm === x.id ? 'Tap again to remove' : 'Remove'}</button></div>
+<div class="url">${esc(x.url)}</div></div>` : ''}</li>`;
+  }).join('');
+}
+window.refresh = refresh; window.toast = toast;
+
+$('#list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const li = b.closest('.item'), id = li.dataset.id, a = b.dataset.act, i = items.findIndex((x) => x.id === id);
+  if (a !== 'rm') rmArm = null;
+  if (a === 'open') { openMenu = null; H.open(id); }
+  else if (a === 'menu') openMenu = openMenu === id ? null : id;
+  else if (a === 'rename') { const v = $('#nm').value.trim(); if (v) { H.rename(id, v); toast('Renamed'); } }
+  else if (a === 'color') H.setColor(id, b.dataset.c);
+  else if (a === 'pin') H.pin(id);
+  else if (a === 'reload') { H.reload(id); toast('Reloading'); }
+  else if (a === 'close') { H.close(id); toast('Page closed'); }
+  else if (a === 'up') H.move(id, i - 1);
+  else if (a === 'down') H.move(id, i + 1);
+  else if (a === 'rm') {
+    if (rmArm !== id) rmArm = id;
+    else { const keep = JSON.stringify(items[i]); rmArm = null; openMenu = null; H.remove(id); toast('Removed', () => { H.restore(keep, i); refresh(); }); return; }
+  }
+  refresh();
+});
+function addText(text) {
+  const id = H.add(text, '');
+  if (!id) { toast('No claude.ai link found'); return false; }
+  $('#url').value = ''; refresh(); H.open(id); return true;
+}
+$('#add').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#url').value.trim(); if (v) addText(v); });
+$('#paste').onclick = () => { const t = H.clipboard(); if (t) { $('#url').value = t; addText(t); } else toast('Clipboard is empty: paste in the box instead'); };
+refresh();
+</script>
+</body></html>

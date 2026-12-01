@@ -1,142 +1,129 @@
 package fr.ragulan.mytasks
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.PendingIntent
 import android.content.ActivityNotFoundException
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
-import android.graphics.Color
+import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.widget.FrameLayout
-import android.Manifest
-import android.os.Handler
-import android.os.Looper
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * My Tasks — the web UI in a WebView. Natural-language commands are handed to
- * Termux (RUN_COMMAND), which runs `claude -p` once and returns its output.
- * Nothing stays running between commands.
+ * Artifact Hub — a list of your claude.ai artifact pages. Each page opens in its
+ * own WebView that stays alive, so coming back shows the same page (no new tab).
+ * Pages are added by pasting a link, by sharing a link to the app, or by opening
+ * a claude.ai artifact link with the app. Any page can be pinned to the home screen.
  */
 class MainActivity : Activity() {
 
     companion object {
-        private const val TERMUX_PKG = "com.termux"
-        private const val TERMUX_PERM = "com.termux.permission.RUN_COMMAND"
-        private const val TERMUX_BASH = "/data/data/com.termux/files/usr/bin/bash"
-        private const val RESULT_ACTION = "fr.ragulan.mytasks.CLAUDE_RESULT"
-        private const val APP_URL = "https://appassets.androidplatform.net/assets/index.html"
+        private const val HUB_URL = "https://appassets.androidplatform.net/assets/hub.html"
+        private const val ACTION_OPEN = "fr.ragulan.mytasks.OPEN_ARTIFACT"
+        private const val EXTRA_ID = "artifact_id"
         private const val REQ_FILE = 2
-        private const val REQ_EXPORT = 3
-        private const val REQ_PERM = 4
         private const val REQ_MIC = 5
-
-        // Silence lengths we ask the recognizer for. Google's recognizer may ignore
-        // them; the auto-restart below is what really keeps the mic open.
-        private const val SILENCE_COMPLETE_MS = 10_000L
-        private const val SILENCE_POSSIBLY_COMPLETE_MS = 10_000L
-        private const val MIN_LENGTH_MS = 15_000L
-        private const val RESTART_DELAY_MS = 150L
+        private const val MAX_LIVE = 6 // pages kept in memory at once
+        private val URL_RE = Regex("""https://(?:[a-z0-9-]+\.)*claude\.ai/[^\s"'<>]+""", RegexOption.IGNORE_CASE)
     }
 
-    private lateinit var web: WebView
+    private lateinit var root: FrameLayout
+    private lateinit var hub: WebView
+    /** Live artifact pages, least recently used first. */
+    private val live = LinkedHashMap<String, WebView>(8, 0.75f, true)
+    private var current: String? = null // id on screen, null = hub
     private var fileCallback: ValueCallback<Array<Uri>>? = null
-    private var pendingExport: String? = null
-    private var nextRequestCode = 1000
+    private var pendingPermission: PermissionRequest? = null
 
-    // ---------- continuous voice ----------
-    private val main = Handler(Looper.getMainLooper())
-    private var recognizer: SpeechRecognizer? = null
-    private var voiceOn = false        // true from "start" until the user taps stop
-    private var voiceLang = "fr-FR"
-    private var lastPartial = ""       // last partial of the current segment
+    // ---------- the list, kept in SharedPreferences ----------
 
-    /** Receives the result Termux sends back through our PendingIntent. */
-    private val resultReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val id = intent.getStringExtra("requestId") ?: return
-            val bundle = intent.getBundleExtra("result")
-            val out = JSONObject()
-            if (bundle == null) {
-                out.put("error", "Termux returned no result")
-            } else {
-                out.put("stdout", bundle.getString("stdout", ""))
-                out.put("stderr", bundle.getString("stderr", ""))
-                out.put("exitCode", bundle.getInt("exitCode", -1))
-                out.put("err", bundle.getInt("err", Activity.RESULT_OK))
-                out.put("errmsg", bundle.getString("errmsg", ""))
-            }
-            js("window.__claudeResult(${JSONObject.quote(id)}, $out)")
+    private val prefs by lazy { getSharedPreferences("hub", MODE_PRIVATE) }
+
+    private fun items(): JSONArray {
+        val raw = prefs.getString("items", null)
+        if (raw != null) return try { JSONArray(raw) } catch (e: Exception) { JSONArray() }
+        // First launch: start with the My Tasks artifact.
+        val first = JSONArray().put(
+            JSONObject().put("id", "a1").put("title", "My Tasks").put("custom", true)
+                .put("url", "https://claude.ai/artifact/BnC149DWbyxbRNEYTjB3DH")
+        )
+        saveItems(first)
+        return first
+    }
+
+    private fun saveItems(a: JSONArray) = prefs.edit().putString("items", a.toString()).apply()
+
+    private fun find(id: String): JSONObject? {
+        val a = items()
+        for (i in 0 until a.length()) if (a.getJSONObject(i).optString("id") == id) return a.getJSONObject(i)
+        return null
+    }
+
+    private fun update(id: String, fn: (JSONObject) -> Unit) {
+        val a = items()
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i)
+            if (o.optString("id") == id) { fn(o); saveItems(a); return }
         }
     }
+
+    /** Adds a claude.ai link (or text containing one); returns the item's id, or null. */
+    private fun addUrl(text: String, title: String?): String? {
+        val url = URL_RE.find(text)?.value?.trimEnd('.', ',', ')', ';') ?: return null
+        val a = items()
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i)
+            if (sameUrl(o.optString("url"), url)) return o.optString("id")
+        }
+        val id = "a" + System.currentTimeMillis().toString(36)
+        val name = title?.trim()?.takeIf { it.isNotEmpty() && !URL_RE.matches(it) }
+        a.put(JSONObject().put("id", id).put("url", url).put("title", name ?: "Untitled artifact").put("custom", name != null))
+        saveItems(a)
+        refreshHub()
+        return id
+    }
+
+    private fun sameUrl(a: String, b: String) = a.trimEnd('/').substringBefore('?') == b.trimEnd('/').substringBefore('?')
+
+    // ---------- lifecycle ----------
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WebView.setWebContentsDebuggingEnabled(false)
 
-        val loader = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .build()
-
-        web = WebView(this)
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true // tasks are kept in localStorage
-        web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                loader.shouldInterceptRequest(request.url)
-        }
-        web.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(
-                view: WebView,
-                callback: ValueCallback<Array<Uri>>,
-                params: FileChooserParams
-            ): Boolean {
-                fileCallback?.onReceiveValue(null)
-                fileCallback = callback
-                val pick = Intent(Intent.ACTION_GET_CONTENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("*/*")
-                startActivityForResult(pick, REQ_FILE)
-                return true
-            }
-        }
-        web.addJavascriptInterface(Bridge(), "Android")
-
-        // Android 15+ draws apps edge-to-edge: pad the content so it stays clear of
-        // the status bar, the navigation bar and the keyboard.
-        // The web UI renders dark (this theme is dark), so keep the system bars dark too.
-        val root = FrameLayout(this)
-        root.setBackgroundColor(Color.parseColor("#111318"))
-        web.setBackgroundColor(Color.TRANSPARENT)
-        root.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        root = FrameLayout(this)
+        root.setBackgroundColor(Color.parseColor("#0f1217"))
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
-            @Suppress("DEPRECATION")
-            window.statusBarColor = Color.TRANSPARENT
-            @Suppress("DEPRECATION")
-            window.navigationBarColor = Color.TRANSPARENT
+            @Suppress("DEPRECATION") window.statusBarColor = Color.TRANSPARENT
+            @Suppress("DEPRECATION") window.navigationBarColor = Color.TRANSPARENT
             val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(0, light) // light icons on dark bars
+            window.insetsController?.setSystemBarsAppearance(0, light)
             root.setOnApplyWindowInsetsListener { v, insets ->
                 val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
                 v.setPadding(i.left, i.top, i.right, i.bottom)
@@ -145,285 +132,311 @@ class MainActivity : Activity() {
         }
         setContentView(root)
 
-        val filter = IntentFilter(RESULT_ACTION)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(resultReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(resultReceiver, filter)
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+        hub = WebView(this)
+        hub.settings.javaScriptEnabled = true
+        hub.settings.domStorageEnabled = true
+        hub.setBackgroundColor(Color.TRANSPARENT)
+        hub.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                loader.shouldInterceptRequest(request.url)
         }
+        hub.addJavascriptInterface(HubBridge(), "Hub")
+        root.addView(hub, match())
+        hub.loadUrl(HUB_URL)
 
-        web.loadUrl(APP_URL)
-
-        if (hasTermux() && !hasPermission()) askPermission()
+        CookieManager.getInstance().setAcceptCookie(true)
+        handleIntent(intent)
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Coming back from the settings page: refresh the status.
-        if (::web.isInitialized) js("window.checkHealth && checkHealth()")
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
     }
 
-    /** Shows the permission prompt; if Android won't show it anymore, opens the app's settings page. */
-    private fun askPermission() {
-        val prefs = getSharedPreferences("app", MODE_PRIVATE)
-        val askedBefore = prefs.getBoolean("askedPerm", false)
-        if (!askedBefore || shouldShowRequestPermissionRationale(TERMUX_PERM)) {
-            prefs.edit().putBoolean("askedPerm", true).apply()
-            requestPermissions(arrayOf(TERMUX_PERM), REQ_PERM)
-        } else {
-            js("toast('Permissions → Additional permissions → Run commands in Termux environment → Allow')")
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        when (intent.action) {
+            ACTION_OPEN -> intent.getStringExtra(EXTRA_ID)?.let { if (find(it) != null) open(it) }
+            Intent.ACTION_SEND -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+                val id = addUrl(text, intent.getStringExtra(Intent.EXTRA_SUBJECT))
+                if (id != null) open(id) else hubToast("That share has no claude.ai link")
+            }
+            Intent.ACTION_VIEW -> intent.dataString?.let { url -> addUrl(url, null)?.let { open(it) } }
         }
     }
 
     override fun onPause() {
         super.onPause()
-        if (voiceOn) voiceStop() // don't keep the mic open in the background
+        CookieManager.getInstance().flush() // keep the claude.ai sign-in
     }
 
     override fun onDestroy() {
-        voiceOn = false
-        recognizer?.destroy()
-        recognizer = null
-        unregisterReceiver(resultReceiver)
-        web.destroy()
+        live.values.forEach { it.destroy() }
+        hub.destroy()
         super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+        val id = current
+        if (id == null) { moveTaskToBack(true); return } // keep pages alive
+        val wv = live[id]
+        if (wv != null && wv.canGoBack()) wv.goBack() else showHub()
     }
 
-    // ---------- Termux ----------
+    // ---------- switching pages ----------
 
-    private fun hasTermux(): Boolean = try {
-        packageManager.getPackageInfo(TERMUX_PKG, 0); true
-    } catch (e: PackageManager.NameNotFoundException) {
-        false
-    }
+    private fun match() = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
 
-    private fun hasPermission() = checkSelfPermission(TERMUX_PERM) == PackageManager.PERMISSION_GRANTED
-
-    private fun startClaude(id: String, prompt: String, model: String) {
-        val safeModel = model.filter { it.isLetterOrDigit() || it == '-' || it == '.' }.ifEmpty { "haiku" }
-        // Run from an empty temp dir so no project files are pulled into Claude's context.
-        // Commands started by other apps run without termux-exec, so "#!/usr/bin/env node"
-        // scripts can't start. Run Claude Code's JS file with node directly instead.
-        val script = "P=\"\${PREFIX:-/data/data/com.termux/files/usr}\"; " +
-            "cd \"\${TMPDIR:-\$HOME}\" && " +
-            "exec \"\$P/bin/node\" \"\$(readlink -f \"\$P/bin/claude\")\" -p --output-format json --model $safeModel"
-
-        val resultIntent = Intent(RESULT_ACTION).setPackage(packageName).putExtra("requestId", id)
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-            (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-        val pending = PendingIntent.getBroadcast(this, nextRequestCode++, resultIntent, flags)
-
-        val run = Intent("com.termux.RUN_COMMAND").apply {
-            setClassName(TERMUX_PKG, "com.termux.app.RunCommandService")
-            putExtra("com.termux.RUN_COMMAND_PATH", TERMUX_BASH)
-            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-lc", script))
-            putExtra("com.termux.RUN_COMMAND_STDIN", prompt)
-            putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
-            putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", "My Tasks: Claude")
-            putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", pending)
+    private fun open(id: String) {
+        val item = find(id) ?: return
+        val wv = live[id] ?: createPage(id, item.optString("url")).also { page ->
+            live[id] = page
+            root.addView(page, match())
+            trim()
         }
-        try {
-            startForegroundService(run)
-        } catch (e: Exception) {
-            val err = JSONObject().put("error", "Could not reach Termux: ${e.message}")
-            js("window.__claudeResult(${JSONObject.quote(id)}, $err)")
+        live.values.forEach { it.visibility = if (it === wv) View.VISIBLE else View.GONE }
+        hub.visibility = View.GONE
+        wv.onResume()
+        current = id
+        update(id) { it.put("lastOpened", System.currentTimeMillis()) }
+    }
+
+    private fun showHub() {
+        current = null
+        live.values.forEach { it.visibility = View.GONE }
+        hub.visibility = View.VISIBLE
+        refreshHub()
+    }
+
+    /** Frees the least recently used pages beyond MAX_LIVE (never the one on screen). */
+    private fun trim() {
+        while (live.size > MAX_LIVE) {
+            val oldest = live.keys.first { it != current }
+            live.remove(oldest)?.let { root.removeView(it); it.destroy() }
         }
     }
 
-    // ---------- JS bridge ----------
+    private fun reload(id: String) {
+        live[id]?.reload()
+    }
 
-    inner class Bridge {
+    private fun close(id: String) {
+        live.remove(id)?.let { root.removeView(it); it.destroy() }
+        if (current == id) showHub()
+    }
+
+    private fun refreshHub() = runOnUiThread { hub.evaluateJavascript("window.refresh && refresh()", null) }
+    private fun hubToast(msg: String) = runOnUiThread { hub.evaluateJavascript("window.toast && toast(${JSONObject.quote(msg)})", null) }
+
+    // ---------- one artifact page ----------
+
+    private fun isClaudeHost(host: String?): Boolean {
+        val h = host?.lowercase() ?: return false
+        return h == "claude.ai" || h.endsWith(".claude.ai") || h == "anthropic.com" || h.endsWith(".anthropic.com") ||
+            h.endsWith("claudeusercontent.com")
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createPage(id: String, url: String): WebView {
+        val wv = WebView(this)
+        wv.visibility = View.GONE
+        with(wv.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            loadWithOverviewMode = true
+            useWideViewPort = true
+        }
+        // Artifacts run in a frame on another origin: let it keep its own cookies/storage.
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
+        wv.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val u = request.url
+                if (u.scheme == "https" && isClaudeHost(u.host)) return false
+                // Anything else (other sites, mailto:, intent:) opens in the right app.
+                try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: ActivityNotFoundException) {}
+                return true
+            }
+        }
+        wv.webChromeClient = object : WebChromeClient() {
+            override fun onReceivedTitle(view: WebView, title: String?) {
+                val t = title?.substringBefore(" | Claude")?.substringBefore(" - Claude")?.trim()
+                if (t.isNullOrEmpty() || t.equals("Claude", true) || t.startsWith("http")) return
+                update(id) { o -> if (!o.optBoolean("custom")) o.put("title", t) }
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest) = runOnUiThread {
+                if (!isClaudeHost(request.origin.host)) { request.deny(); return@runOnUiThread }
+                val wanted = request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+                if (wanted.isEmpty()) { request.deny(); return@runOnUiThread }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(wanted.toTypedArray())
+                } else {
+                    pendingPermission?.deny()
+                    pendingPermission = request
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+                }
+            }
+
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                return try {
+                    startActivityForResult(params.createIntent(), REQ_FILE); true
+                } catch (e: ActivityNotFoundException) {
+                    fileCallback = null; false
+                }
+            }
+        }
+        wv.setDownloadListener { dl, _, _, _, _ ->
+            if (dl.startsWith("http")) try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dl))) } catch (e: Exception) {}
+        }
+        wv.loadUrl(url)
+        return wv
+    }
+
+    // ---------- home-screen shortcuts ----------
+
+    private fun pin(id: String) {
+        val item = find(id) ?: return
+        val sm = getSystemService(ShortcutManager::class.java)
+        if (sm == null || !sm.isRequestPinShortcutSupported) { hubToast("Your launcher can't add shortcuts"); return }
+        val title = item.optString("title").ifEmpty { "Artifact" }
+        val intent = Intent(this, MainActivity::class.java).setAction(ACTION_OPEN).putExtra(EXTRA_ID, id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val info = ShortcutInfo.Builder(this, "artifact-$id")
+            .setShortLabel(title.take(24))
+            .setLongLabel(title.take(60))
+            .setIcon(Icon.createWithAdaptiveBitmap(letterIcon(title, item.optString("color"))))
+            .setIntent(intent)
+            .build()
+        sm.requestPinShortcut(info, null)
+    }
+
+    private val palette = mapOf(
+        "blue" to "#0b4f8a", "red" to "#c1121f", "orange" to "#e8730c", "yellow" to "#c99a00",
+        "green" to "#2e8b3e", "teal" to "#0e8a8a", "purple" to "#7b3fc4", "pink" to "#d0367f"
+    )
+
+    /** An adaptive icon: the page's first letter on its colour. */
+    private fun letterIcon(title: String, color: String): Bitmap {
+        val size = 432
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.parseColor(palette[color] ?: "#0b4f8a"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = Color.WHITE
+            textSize = size * 0.36f
+            textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD)
+        }
+        val letter = title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "A"
+        val y = size / 2f - (p.descent() + p.ascent()) / 2f
+        c.drawText(letter, size / 2f, y, p)
+        return bmp
+    }
+
+    // ---------- bridge for hub.html ----------
+
+    inner class HubBridge {
         @JavascriptInterface
-        fun status(): String = when {
-            !hasTermux() -> "no_termux"
-            !hasPermission() -> "no_permission"
-            else -> "ok"
+        fun list(): String {
+            val a = items()
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                o.put("live", live.containsKey(o.optString("id")))
+            }
+            return a.toString()
+        }
+
+        /** Returns the new item's id, or "" if the text has no claude.ai link. */
+        @JavascriptInterface
+        fun add(text: String, title: String): String = addUrl(text, title.ifBlank { null }).orEmpty()
+
+        @JavascriptInterface
+        fun open(id: String) = runOnUiThread { this@MainActivity.open(id) }
+
+        @JavascriptInterface
+        fun rename(id: String, title: String) {
+            val t = title.trim().take(60)
+            if (t.isNotEmpty()) update(id) { it.put("title", t).put("custom", true) }
         }
 
         @JavascriptInterface
-        fun requestPermission() = runOnUiThread { askPermission() }
+        fun setColor(id: String, color: String) = update(id) { it.put("color", color) }
 
         @JavascriptInterface
-        fun runClaude(id: String, prompt: String, model: String) = runOnUiThread { startClaude(id, prompt, model) }
+        fun move(id: String, to: Int) {
+            val a = items()
+            val list = (0 until a.length()).map { a.getJSONObject(it) }.toMutableList()
+            val from = list.indexOfFirst { it.optString("id") == id }
+            if (from < 0) return
+            val item = list.removeAt(from)
+            list.add(to.coerceIn(0, list.size), item)
+            saveItems(JSONArray(list))
+        }
 
         @JavascriptInterface
-        fun startVoice(lang: String) = runOnUiThread { voiceStart(lang) }
+        fun remove(id: String) = runOnUiThread {
+            close(id)
+            val a = items()
+            val out = JSONArray()
+            for (i in 0 until a.length()) if (a.getJSONObject(i).optString("id") != id) out.put(a.getJSONObject(i))
+            saveItems(out)
+            refreshHub()
+        }
 
         @JavascriptInterface
-        fun stopVoice() = runOnUiThread { voiceStop() }
+        fun restore(json: String, index: Int) {
+            val a = items()
+            val list = (0 until a.length()).map { a.getJSONObject(it) }.toMutableList()
+            list.add(index.coerceIn(0, list.size), JSONObject(json))
+            saveItems(JSONArray(list))
+        }
 
         @JavascriptInterface
-        fun saveFile(name: String, content: String) = runOnUiThread {
-            pendingExport = content
-            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("application/json")
-                .putExtra(Intent.EXTRA_TITLE, name)
-            startActivityForResult(intent, REQ_EXPORT)
+        fun reload(id: String) = runOnUiThread { this@MainActivity.reload(id) }
+
+        @JavascriptInterface
+        fun close(id: String) = runOnUiThread { this@MainActivity.close(id); refreshHub() }
+
+        @JavascriptInterface
+        fun pin(id: String) = runOnUiThread { this@MainActivity.pin(id) }
+
+        @JavascriptInterface
+        fun clipboard(): String {
+            val cm = getSystemService(android.content.ClipboardManager::class.java)
+            return cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString().orEmpty()
         }
     }
+
+    // ---------- results ----------
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        when (requestCode) {
-            REQ_FILE -> {
-                val uri = data?.data
-                fileCallback?.onReceiveValue(if (resultCode == Activity.RESULT_OK && uri != null) arrayOf(uri) else null)
-                fileCallback = null
-            }
-            REQ_EXPORT -> {
-                val uri = data?.data
-                val content = pendingExport
-                pendingExport = null
-                if (resultCode == Activity.RESULT_OK && uri != null && content != null) {
-                    try {
-                        contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
-                        js("toast('Exported')")
-                    } catch (e: Exception) {
-                        js("toast('Export failed')")
-                    }
-                }
-            }
+        if (requestCode == REQ_FILE) {
+            fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+            fileCallback = null
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_MIC) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) voiceStart(voiceLang)
-            else js("window.__voiceError('Microphone permission denied')")
-            return
-        }
-        js("window.checkHealth && checkHealth()")
-    }
-
-    // ---------- continuous voice ----------
-    //
-    // Android's recognizer ends each session after a short silence. To allow long
-    // pauses, we restart it as soon as it ends, until the user taps stop. Each
-    // finished segment is sent to the page, which appends it to the input box.
-    // Nothing is sent to Claude automatically: the user edits, then taps Send.
-
-    private fun voiceStart(lang: String) {
-        voiceLang = lang
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
-            return
-        }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            js("window.__voiceError('No speech recognizer on this phone')")
-            return
-        }
-        voiceOn = true
-        lastPartial = ""
-        js("window.__voiceState(true)")
-        listen()
-    }
-
-    private fun voiceStop() {
-        if (!voiceOn) return
-        voiceOn = false
-        main.removeCallbacksAndMessages(null)
-        // Keep whatever was heard last, even if the recognizer hadn't finalised it.
-        val pending = lastPartial
-        lastPartial = ""
-        recognizer?.cancel()
-        if (pending.isNotBlank()) js("window.__voiceFinal(${JSONObject.quote(pending)})")
-        js("window.__voiceState(false)")
-    }
-
-    private fun recognizerIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLang)
-        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, SILENCE_COMPLETE_MS)
-        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, SILENCE_POSSIBLY_COMPLETE_MS)
-        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, MIN_LENGTH_MS)
-        .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-
-    private fun listen() {
-        if (!voiceOn) return
-        val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also {
-            it.setRecognitionListener(listener)
-            recognizer = it
-        }
-        lastPartial = ""
-        try {
-            r.startListening(recognizerIntent())
-        } catch (e: Exception) {
-            restart(500, fresh = true)
+            val req = pendingPermission ?: return
+            pendingPermission = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                req.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            } else req.deny()
         }
     }
-
-    /** Starts a new session after [delay] ms; [fresh] rebuilds the recognizer first. */
-    private fun restart(delay: Long = RESTART_DELAY_MS, fresh: Boolean = false) {
-        if (!voiceOn) return
-        main.removeCallbacksAndMessages(null)
-        main.postDelayed({
-            if (fresh) { recognizer?.destroy(); recognizer = null }
-            listen()
-        }, delay)
-    }
-
-    private fun firstResult(b: Bundle?) =
-        b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-
-    private val listener = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) {}
-        override fun onBeginningOfSpeech() {}
-        override fun onRmsChanged(rmsdB: Float) {}
-        override fun onBufferReceived(buffer: ByteArray?) {}
-        override fun onEndOfSpeech() {}
-        override fun onEvent(eventType: Int, params: Bundle?) {}
-
-        override fun onPartialResults(partialResults: Bundle?) {
-            if (!voiceOn) return
-            val t = firstResult(partialResults)
-            if (t.isBlank()) return
-            lastPartial = t
-            js("window.__voicePartial(${JSONObject.quote(t)})")
-        }
-
-        override fun onResults(results: Bundle?) {
-            if (!voiceOn) return
-            val t = firstResult(results).ifBlank { lastPartial }
-            lastPartial = ""
-            if (t.isNotBlank()) js("window.__voiceFinal(${JSONObject.quote(t)})")
-            restart()
-        }
-
-        override fun onError(error: Int) {
-            if (!voiceOn) return
-            when (error) {
-                // Silence or nothing understood: just keep listening.
-                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                    if (lastPartial.isNotBlank()) {
-                        js("window.__voiceFinal(${JSONObject.quote(lastPartial)})")
-                        lastPartial = ""
-                    }
-                    restart()
-                }
-                SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT ->
-                    restart(400, fresh = true)
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
-                    voiceStop(); js("window.__voiceError('Microphone permission denied')")
-                }
-                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
-                    voiceStop(); js("window.__voiceError('This language is not available offline: install the voice pack or go online')")
-                }
-                else -> restart(600, fresh = true) // network/server/audio hiccup: try again
-            }
-        }
-    }
-
-    private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
 }

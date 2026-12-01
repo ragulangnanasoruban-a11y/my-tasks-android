@@ -1,22 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Lets this app ask Termux to run a command (granted by you at first launch). -->
-    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
-
-    <!-- Continuous voice input inside the app (no Google popup). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets artifact pages use the mic (asked the first time a page wants it). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Needed on Android 11+ to see that Termux is installed. -->
-    <queries>
-        <package android:name="com.termux" />
-        <intent>
-            <action android:name="android.speech.RecognitionService" />
-        </intent>
-    </queries>
-
     <application
-        android:label="My Tasks"
+        android:label="Artifact Hub"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
@@ -29,6 +19,20 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Share a claude.ai link to the app to add it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- "Open with Artifact Hub" for claude.ai artifact links. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="claude.ai" android:pathPrefix="/artifact" />
+                <data android:scheme="https" android:host="claude.ai" android:pathPrefix="/public/artifacts" />
             </intent-filter>
         </activity>
     </application>
