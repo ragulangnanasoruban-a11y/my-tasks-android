@@ -118,6 +118,7 @@ class MainActivity : Activity() {
 
         root = FrameLayout(this)
         root.setBackgroundColor(Color.parseColor("#0f1217"))
+        setContentView(root) // the window must exist before touching its insets
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
             @Suppress("DEPRECATION") window.statusBarColor = Color.TRANSPARENT
@@ -130,7 +131,6 @@ class MainActivity : Activity() {
                 WindowInsets.CONSUMED
             }
         }
-        setContentView(root)
 
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
